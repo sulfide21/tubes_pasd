@@ -1,0 +1,37 @@
+ * Serving Flask app 'app'
+ * Debug mode: on
+WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on http://127.0.0.1:5000
+Press CTRL+C to quit
+ * Restarting with stat
+ * Debugger is active!
+ * Debugger PIN: 370-865-521
+127.0.0.1 - - [21/May/2026 20:57:46] "GET / HTTP/1.1" 302 -
+127.0.0.1 - - [21/May/2026 20:57:55] "GET /login HTTP/1.1" 200 -
+127.0.0.1 - - [21/May/2026 20:58:18] "GET /home HTTP/1.1" 302 -
+127.0.0.1 - - [21/May/2026 20:58:18] "GET /login HTTP/1.1" 200 -
+127.0.0.1 - - [21/May/2026 20:58:18] "GET /favicon.ico HTTP/1.1" 404 -
+127.0.0.1 - - [21/May/2026 20:58:25] "GET /admin/songs HTTP/1.1" 302 -
+127.0.0.1 - - [21/May/2026 20:58:25] "GET /login HTTP/1.1" 200 -
+127.0.0.1 - - [21/May/2026 20:58:30] "GET /admin HTTP/1.1" 302 -
+127.0.0.1 - - [21/May/2026 20:58:39] "POST /login HTTP/1.1" 302 -
+127.0.0.1 - - [21/May/2026 20:58:39] "GET /admin HTTP/1.1" 200 -
+127.0.0.1 - - [21/May/2026 20:58:41] "GET /admin/songs HTTP/1.1" 200 -
+127.0.0.1 - - [21/May/2026 20:58:42] "GET /admin/artists HTTP/1.1" 200 -
+127.0.0.1 - - [21/May/2026 20:58:42] "GET /static/anjg HTTP/1.1" 404 -
+127.0.0.1 - - [21/May/2026 20:58:42] "GET /static/artist_avatars/Screenshot_2025-10-26_213821.png HTTP/1.1" 304 -
+127.0.0.1 - - [21/May/2026 20:58:42] "GET /static/artist_avatars/Screenshot_2025-12-10_194248.png HTTP/1.1" 304 -
+127.0.0.1 - - [21/May/2026 20:58:42] "GET /static/artist_avatars/c10adda42ae449ad922e27b8aa0213c9.jpg HTTP/1.1" 304 -
+127.0.0.1 - - [21/May/2026 20:58:42] "GET /static/artist_avatars/Screenshot_2025-12-10_192139.png HTTP/1.1" 304 -
+127.0.0.1 - - [21/May/2026 20:58:42] "GET /static/artist_avatars/Screenshot_2025-12-08_155305.png HTTP/1.1" 304 -
+127.0.0.1 - - [21/May/2026 20:58:42] "GET /static/artist_avatars/Screenshot_2024-09-18_184840.png HTTP/1.1" 304 -
+127.0.0.1 - - [21/May/2026 20:58:43] "GET /admin/library-health HTTP/1.1" 200 -
+127.0.0.1 - - [21/May/2026 20:58:43] "GET /admin/analytics HTTP/1.1" 200 -
+127.0.0.1 - - [21/May/2026 21:04:04] "GET /admin/analytics HTTP/1.1" 200 -
+127.0.0.1 - - [21/May/2026 21:04:11] "GET / HTTP/1.1" 302 -
+127.0.0.1 - - [21/May/2026 21:06:57] "GET /admin/analytics HTTP/1.1" 200 -
+127.0.0.1 - - [21/May/2026 21:07:00] "GET /admin/analytics HTTP/1.1" 200 -
+127.0.0.1 - - [21/May/2026 21:07:00] "GET /admin/analytics HTTP/1.1" 200 -
+127.0.0.1 - - [21/May/2026 21:07:01] "GET /admin/analytics HTTP/1.1" 200 -
+127.0.0.1 - - [21/May/2026 21:07:01] "GET /admin/analytics HTTP/1.1" 200 -
+127.0.0.1 - - [21/May/2026 21:07:10] "GET /admin/analytics HTTP/1.1" 200 -

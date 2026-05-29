@@ -1,62 +1,174 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>Artists</title>
-  <style>
-    body{ background:#000; color:#fff; font-family:system-ui; padding:24px; }
-    .wrap{ max-width:900px; margin:0 auto; }
-    a,button{ color:inherit; }
-    .row{ display:flex; gap:10px; align-items:center; margin-bottom:14px; }
-    input{ flex:1; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,.12); background:#0b0b0b; color:#fff; }
-    table{ width:100%; border-collapse:collapse; font-size:13px; }
-    th,td{ padding:10px 8px; border-bottom:1px solid rgba(255,255,255,.08); }
-    .btn{ border-radius:999px; padding:8px 12px; border:1px solid rgba(255,255,255,.14); background:transparent; cursor:pointer; }
-  </style>
-</head>
-<body>
-  <div class="wrap">
-    <h2 style="margin:0 0 12px;">Artists</h2>
+{% extends "base_admin.html" %}
 
-    <form class="row" method="GET">
-      <input name="q" value="{{ q or '' }}" placeholder="Search artist name...">
-      <button class="btn" type="submit">Search</button>
-    </form>
+{% block title %}Artists{% endblock %}
+{% block active_nav %}artists{% endblock %}
+{% block page_title %}Artists{% endblock %}
+{% block page_badge %}<span class="adm-badge">Library</span>{% endblock %}
+
+{% block styles %}
+<style>
+  .artist-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #1f1f1f;
+    display: block;
+  }
+  .avatar-placeholder {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #222;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+  }
+  .avatar-placeholder svg { width: 16px; height: 16px; }
+  .bio-snippet { color: var(--text-muted); font-size: 11px; }
+  .search-row { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; }
+</style>
+{% endblock %}
+
+{% block content %}
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div class="page-title-block">
+      <h1 class="page-title">Artists</h1>
+      <p class="page-subtitle">Manage artist profiles: avatar, bio, and related data.</p>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <section class="stats-grid">
+    <article class="stat-card">
+      <span class="stat-label">Total Artists</span>
+      <span class="stat-value">{{ total_artists }}</span>
+      <span class="stat-footer">Registered in library.</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">With Avatar</span>
+      <span class="stat-value {% if artists_with_avatar == total_artists %}stat-value--ok{% elif artists_with_avatar == 0 %}stat-value--warn{% endif %}">
+        {{ artists_with_avatar }}
+      </span>
+      <span class="stat-footer">Have a profile photo.</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">No Avatar</span>
+      <span class="stat-value {% if (total_artists - artists_with_avatar) == 0 %}stat-value--ok{% else %}stat-value--warn{% endif %}">
+        {{ total_artists - artists_with_avatar }}
+      </span>
+      <span class="stat-footer">Missing profile photo.</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">With Bio</span>
+      <span class="stat-value {% if artists_with_bio == total_artists %}stat-value--ok{% elif artists_with_bio == 0 %}stat-value--warn{% endif %}">
+        {{ artists_with_bio }}
+      </span>
+      <span class="stat-footer">Have a description.</span>
+    </article>
+  </section>
+
+  <!-- ARTIST TABLE -->
+  <section class="panel" style="grid-column: 1 / 3;">
+    <div class="panel-header">
+      <div>
+        <div class="panel-title">All Artists</div>
+        <div class="panel-subtitle">
+          {% if q %}Results for "{{ q }}" — {{ artists|length }} found.
+          {% else %}{{ artists|length }} artists registered.{% endif %}
+        </div>
+      </div>
+      <form method="GET" class="search-row">
+        <input class="search-input" name="q" value="{{ q or '' }}" placeholder="Search artist name…"
+               style="width:200px; border-radius:999px; padding:7px 14px;">
+        <button class="btn-primary" type="submit" style="padding:8px 14px; font-size:12px;">Search</button>
+        {% if q %}
+          <a href="{{ url_for('admin_artists') }}" class="btn-secondary" style="padding:7px 14px; font-size:12px;">Clear</a>
+        {% endif %}
+      </form>
+    </div>
 
     <table>
       <thead>
-        <tr><th>Name</th><th>Avatar</th><th>Action</th></tr>
+        <tr>
+          <th style="width:44px;"></th>
+          <th style="width:22%;">Artist</th>
+          <th style="width:60px;">Songs</th>
+          <th>Bio</th>
+          <th style="width:80px;">Action</th>
+        </tr>
       </thead>
       <tbody>
         {% for a in artists %}
-          <tr>
-            <td>{{ a.name }}</td>
-<td>
-  {% if a.avatar_url %}
-    {% set avatar_src =
-      a.avatar_url if a.avatar_url.startswith('http://') or a.avatar_url.startswith('https://')
-      else url_for('static', filename=a.avatar_url)
-    %}
-    <img src="{{ avatar_src }}"
-         alt="{{ a.name }}"
-         style="width:40px;height:40px;border-radius:50%;object-fit:cover;">
-  {% else %}
-    -
-  {% endif %}
-</td>
-
-            <td>
-              <button class="btn" type="button"
-                onclick="window.location.href='{{ url_for('admin_edit_artist_by_id', artist_id=a.id) }}'">
-                Edit
-              </button>
-            </td>
-          </tr>
+        <tr>
+          <td>
+            {% if a.avatar_url %}
+              {% set src = a.avatar_url if (a.avatar_url.startswith('http') or a.avatar_url.startswith('data:')) else url_for('static', filename=a.avatar_url) %}
+              <img class="artist-avatar" src="{{ src }}" alt="{{ a.name }}">
+            {% else %}
+              <div class="avatar-placeholder"><i data-lucide="user"></i></div>
+            {% endif %}
+          </td>
+          <td style="font-weight:600;">{{ a.name }}</td>
+          <td>
+            {% set sc = song_count_map.get(a.name, 0) %}
+            {% if sc > 0 %}<span>{{ sc }}</span>{% else %}<span class="tag">—</span>{% endif %}
+          </td>
+          <td>
+            {% if a.bio %}
+              <span class="bio-snippet" title="{{ a.bio }}">{{ a.bio | truncate(100, true, '…') }}</span>
+            {% else %}
+              <span class="tag">No bio</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="cell-actions">
+              <a href="{{ url_for('admin_edit_artist_by_id', artist_id=a.id) }}" class="btn-small">Edit</a>
+            </div>
+          </td>
+        </tr>
         {% else %}
-          <tr><td colspan="3">No artists found.</td></tr>
+        <tr>
+          <td colspan="5" style="color:var(--text-muted); padding:20px 10px;">
+            No artists found{% if q %} for "{{ q }}"{% endif %}.
+          </td>
+        </tr>
         {% endfor %}
       </tbody>
     </table>
-  </div>
-</body>
-</html>
+  </section>
+
+  <!-- TOP PLAYED ARTISTS -->
+  {% if top_played %}
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <div class="panel-title">Top Played Artists</div>
+        <div class="panel-subtitle">5 artists with the most total plays.</div>
+      </div>
+    </div>
+    <div class="bar-list">
+      {% set max_plays = top_played[0][1] if top_played else 1 %}
+      {% for artist_name, plays in top_played %}
+      <div class="bar-row">
+        <span class="bar-label">{{ artist_name }}</span>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:{{ (plays / max_plays * 100)|int }}%;"></div>
+        </div>
+        <span class="bar-count">{{ plays }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.lucide) lucide.createIcons();
+  });
+</script>
+{% endblock %}

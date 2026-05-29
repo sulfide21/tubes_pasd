@@ -35,7 +35,7 @@ deactivate () {
 # unset irrelevant variables
 deactivate nondestructive
 
-VIRTUAL_ENV="C:\Users\Abraham\OneDrive\Dokumen\SMT3\tubes_musik\venv"
+VIRTUAL_ENV="C:\Users\Abraham\Documents\SMT3\tubes_strukdat\venv"
 export VIRTUAL_ENV
 
 _OLD_VIRTUAL_PATH="$PATH"

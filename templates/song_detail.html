@@ -14,6 +14,7 @@
 
   .song-detail-page {
     min-height: calc(100vh - 90px);
+    flex-shrink: 0;
     display: flex;
     flex-direction: column;
     background: radial-gradient(
@@ -145,81 +146,32 @@
     transform: scale(0.97);
   }
 
-  .song-detail-icon-btn {
-    width: 32px;
-    height: 32px;
+  /* icon buttons: ❤  ↓  ··· */
+  .sdctl-btn {
+    width: 36px;
+    height: 36px;
     border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, 0.3);
+    border: none;
     background: transparent;
-    color: #fff;
-    font-size: 14px;
+    color: var(--text-muted);
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    opacity: 0.8;
+    font-size: 0;
+    text-decoration: none;
+    transition: color .15s, background .15s;
   }
 
-  .song-detail-icon-btn:hover {
-    opacity: 1;
+  .sdctl-btn:hover {
+    color: var(--text-main);
     background: rgba(255, 255, 255, 0.08);
   }
 
-  /* MENU ADD TO PLAYLIST */
-  .add-to-playlist-menu {
-    position: absolute;
-    top: 56px;
-    left: 0;
-    min-width: 220px;
-    background-color: #282828;
-    border-radius: 8px;
-    padding: 8px 0;
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7);
-    font-size: 13px;
-    display: none;
-    z-index: 30;
-  }
+  .sdctl-btn svg { width: 20px; height: 20px; }
 
-  .add-to-playlist-menu--open {
-    display: block;
-  }
-
-  .add-to-playlist-header {
-    padding: 6px 14px 4px;
-    font-size: 12px;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    color: var(--text-muted);
-  }
-
-  .add-to-playlist-item {
-    padding: 8px 14px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .add-to-playlist-item button {
-    border: none;
-    background: transparent;
-    color: #fff;
-    font-size: 13px;
-    width: 100%;
-    text-align: left;
-    cursor: pointer;
-    padding: 0;
-  }
-
-  .add-to-playlist-item:hover {
-    background-color: #333333;
-  }
-
-  .add-to-playlist-empty {
-    padding: 8px 14px;
-    font-size: 12px;
-    color: var(--text-muted);
-  }
+  .sdctl-heart.is-liked { color: #f87171; }
+  .sdctl-heart.is-liked svg { fill: #f87171; stroke: #f87171; }
 
   /* TABEL SINGLE TRACK */
   .song-detail-table {
@@ -397,52 +349,22 @@
         <div class="song-detail-controls">
           <button class="song-detail-play" id="songDetailPlayBtn">▶</button>
 
-          <!-- tombol Add to playlist -->
-          <button class="song-detail-icon-btn"
-                  id="btnAddToPlaylist"
-                  title="Add to playlist">
-            +
+          <!-- heart / like -->
+          <button class="sdctl-btn sdctl-heart" id="sdLikeBtn" title="Like">
+            <i data-lucide="heart"></i>
           </button>
 
+          <!-- download -->
+          <a class="sdctl-btn sdctl-download"
+             href="/api/songs/{{ song.id }}/download"
+             title="Download">
+            <i data-lucide="download"></i>
+          </a>
 
-
-          <!-- MENU ADD TO PLAYLIST -->
-          <div class="add-to-playlist-menu" id="addToPlaylistMenu">
-            <div class="add-to-playlist-header">Add to playlist</div>
-
-            {% if root_playlists or folders %}
-              {% for pl in root_playlists %}
-                <div class="add-to-playlist-item">
-  <form method="post"
-        action="{{ url_for('add_song_to_playlist',
-                           playlist_id=pl.id,
-                           song_id=song.id) }}"
-        style="width:100%;">
-    <button type="submit">{{ pl.name }}</button>
-  </form>
-</div>
-
-              {% endfor %}
-
-              {% for folder in folders %}
-                {% for pl in folder.playlists %}
-                  <div class="add-to-playlist-item">
-                    <form method="post"
-                          action="{{ url_for('add_song_to_playlist',
-                                             playlist_id=pl.id,
-                                             song_id=song.id) }}"
-                          style="width:100%;">
-                      <button type="submit">{{ pl.name }}</button>
-                    </form>
-                  </div>
-                {% endfor %}
-              {% endfor %}
-            {% else %}
-              <div class="add-to-playlist-empty">
-                You don't have any playlists yet.
-              </div>
-            {% endif %}
-          </div>
+          <!-- more options -->
+          <button class="sdctl-btn sdctl-more" id="sdMoreBtn" title="More options">
+            <i data-lucide="ellipsis"></i>
+          </button>
         </div>
 
         <!-- TABEL TRACK -->
@@ -498,6 +420,14 @@
 
 {% block body_extra %}
 <script data-page-init>
+  // Adaptive title font size based on character length
+  (function () {
+    const titleEl = document.querySelector('.song-detail-title');
+    if (!titleEl) return;
+    const len = titleEl.textContent.trim().length;
+    titleEl.style.fontSize = len <= 30 ? '64px' : len <= 50 ? '48px' : len <= 80 ? '36px' : '28px';
+  })();
+
   // ==== TRACK OBJECT UNTUK GLOBAL AppPlayer ====
   const currentTrack = {
     id: {{ song.id }},
@@ -631,62 +561,125 @@ function isSameAsCurrentTrack() {
 
   document.addEventListener('DOMContentLoaded', applySongHeaderColor);
 
-  // ==== ADD TO PLAYLIST MENU ====
-  const btnAddToPlaylist = document.getElementById('btnAddToPlaylist');
-  const addToPlaylistMenu = document.getElementById('addToPlaylistMenu');
+  // ==== HEART (LIKE) BUTTON ====
+  (function setupLikeBtn() {
+    const likeBtn = document.getElementById('sdLikeBtn');
+    if (!likeBtn) return;
+    const songId = {{ song.id }};
+    let _liked = false;
 
-  if (btnAddToPlaylist && addToPlaylistMenu) {
-    btnAddToPlaylist.addEventListener('click', function (e) {
-      e.stopPropagation();
-      addToPlaylistMenu.classList.toggle('add-to-playlist-menu--open');
-    });
+    fetch(`/api/songs/${songId}/liked`)
+      .then(r => r.json())
+      .then(d => {
+        _liked = !!d.liked;
+        likeBtn.classList.toggle('is-liked', _liked);
+      }).catch(() => {});
 
-    document.addEventListener('click', function (e) {
-      if (!addToPlaylistMenu.contains(e.target) && e.target !== btnAddToPlaylist) {
-        addToPlaylistMenu.classList.remove('add-to-playlist-menu--open');
-      }
-    });
-  }
-
-
-
-  // === AJAX: add to playlist dari song_detail (tanpa reload) ===
-  (function setupSongDetailAddAjax() {
-    const menu = document.getElementById("addToPlaylistMenu");
-    if (!menu) return;
-
-    menu.addEventListener("submit", async function (e) {
-      const form = e.target;
-      if (form.tagName !== "FORM") return;
-
-      e.preventDefault();
-
-      const btn = form.querySelector("button[type='submit']");
-      const originalText = btn ? btn.textContent : "";
-
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = "Adding...";
-      }
-
+    likeBtn.addEventListener('click', async () => {
       try {
-        const resp = await fetch(form.action, {
-          method: "POST",
-          headers: { "X-Requested-With": "XMLHttpRequest" }
-        });
-        const data = await resp.json();
-        if (!resp.ok || !data.success) throw new Error("add failed");
+        const r = await fetch(`/api/songs/${songId}/like`, { method: 'POST' });
+        const d = await r.json();
+        if (d.success) {
+          _liked = !!d.liked;
+          likeBtn.classList.toggle('is-liked', _liked);
+          window.showToast?.(_liked ? 'Added to liked songs' : 'Removed from liked songs', 'success');
+        }
+      } catch (_) {}
+    });
+  })();
 
-        if (btn) {
-          btn.textContent = "Added ✓";
-        }
-      } catch (err) {
-        console.error("[song-detail] add-to-playlist ajax error", err);
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = originalText || "Error";
-        }
-      }
+  // ==== MORE (···) BUTTON ====
+  (function setupMoreBtn() {
+    const moreBtn = document.getElementById('sdMoreBtn');
+    if (!moreBtn) return;
+    const songId = {{ song.id }};
+    const artistName = {{ (song.artist or '')|tojson }};
+
+    moreBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+
+      // build "Add to playlist" submenu from sidebar
+      const playlistItems = [];
+      document.querySelectorAll(
+        '#pinnedList .library-item[data-type="playlist"], #libraryList .library-item[data-type="playlist"]'
+      ).forEach(pli => {
+        const pid   = pli.dataset.playlistId;
+        const pname = pli.querySelector('.library-item__title')?.textContent?.trim() || 'Playlist';
+        playlistItems.push({
+          label: pname,
+          action: async () => {
+            try {
+              const resp = await fetch(`/playlist/${pid}/add-song/${songId}`, {
+                method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' }
+              });
+              const data = await resp.json().catch(() => ({}));
+              window.showToast?.(
+                (resp.ok && data.success !== false) ? `Added to ${pname}` : 'Could not add to playlist',
+                (resp.ok && data.success !== false) ? 'success' : 'error'
+              );
+            } catch (_) { window.showToast?.('Could not add to playlist', 'error'); }
+          },
+        });
+      });
+
+      // saved state for the save/remove item
+      let _saved = false;
+      let saveItem = null;
+
+      const items = [
+        {
+          type: 'item', label: 'Add to queue', icon: 'list-plus',
+          action: () => {
+            if (window.AppPlayer?.addToQueue) {
+              window.AppPlayer.addToQueue([currentTrack]);
+              window.showToast?.('Added to queue', 'success');
+            }
+          },
+        },
+        {
+          type: 'submenu', label: 'Add to playlist', icon: 'list-music',
+          items: playlistItems.length ? playlistItems : [{ label: 'No playlists yet', action: null }],
+        },
+        { type: 'separator' },
+        {
+          type: 'item', label: 'Save to library', icon: 'plus',
+          action: async () => {
+            try {
+              const r = await fetch(`/api/songs/${songId}/save`, { method: 'POST' });
+              const d = await r.json();
+              if (d.ok) {
+                window.showToast?.(d.saved ? 'Saved to library' : 'Removed from library', 'success');
+                window.loadSavedSongs?.();
+              }
+            } catch (_) {}
+          },
+          _isSaveItem: true,
+        },
+        { type: 'separator' },
+        {
+          type: 'item', label: 'Go to artist', icon: 'user',
+          action: () => {
+            const url = '/artist/' + encodeURIComponent(artistName);
+            window.shellNavigate ? window.shellNavigate(url) : (window.location.href = url);
+          },
+        },
+      ];
+
+      // update save item label based on current saved state
+      fetch(`/api/songs/${songId}/saved`)
+        .then(r => r.json())
+        .then(d => {
+          _saved = !!d.saved;
+          // patch the items label before opening — best effort
+          const si = items.find(x => x._isSaveItem);
+          if (si) {
+            si.label = _saved ? 'Remove from library' : 'Save to library';
+            si.icon  = _saved ? 'minus' : 'plus';
+          }
+        }).catch(() => {});
+
+      const rect = moreBtn.getBoundingClientRect();
+      window._cmShowCtxMenu?.(rect.left, rect.bottom + 4, items);
     });
   })();
 </script>

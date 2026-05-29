@@ -11,6 +11,7 @@
     {% for song in songs %}
       <a href="{{ url_for('song_page', song_id=song.id) }}"
          data-shell-link
+         data-song-id="{{ song.id }}"
          style="text-decoration:none; color:inherit;">
         <article class="card song-card">
           <div class="card__image"
@@ -25,4 +26,18 @@
     {% endfor %}
   </div>
 </section>
+{% endblock %}
+
+{% block body_extra %}
+<script data-page-init>
+(function () {
+  document.addEventListener('contextmenu', e => {
+    const el = e.target.closest('a[data-song-id]');
+    if (!el) return;
+    e.preventDefault();
+    e.stopPropagation();
+    window._openSongCtxMenu?.(e.clientX, e.clientY, el.dataset.songId);
+  });
+})();
+</script>
 {% endblock %}

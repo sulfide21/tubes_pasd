@@ -1,0 +1,147 @@
+{% extends "base_admin.html" %}
+
+{% block title %}Library Health{% endblock %}
+{% block active_nav %}health{% endblock %}
+{% block page_title %}Library Health{% endblock %}
+{% block page_badge %}<span class="adm-badge">Diagnostics</span>{% endblock %}
+
+{% block styles %}
+<style>
+  .tag--warn { background: rgba(251,146,60,.12); color: #fb923c; border-color: rgba(251,146,60,.3); }
+  .tag--ok   { background: rgba(74,222,128,.10); color: #4ade80; border-color: rgba(74,222,128,.3); }
+  .empty { font-size: 13px; color: var(--text-muted); padding: 10px 0; }
+  .health-edit-link { font-size: 11px; color: var(--text-muted); text-decoration: none; }
+  .health-edit-link:hover { color: var(--text-main); }
+</style>
+{% endblock %}
+
+{% block content %}
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div class="page-title-block">
+      <h1 class="page-title">Library Health</h1>
+      <p class="page-subtitle">Diagnose completeness of song data — cover, lyrics, duration, and play activity.</p>
+    </div>
+  </div>
+
+  <!-- STAT CARDS -->
+  <section class="stats-grid">
+    <article class="stat-card">
+      <span class="stat-label">Total Songs</span>
+      <span class="stat-value">{{ total_songs }}</span>
+      <span class="stat-footer">Total in database</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">No Cover</span>
+      <span class="stat-value {% if no_cover %}stat-value--warn{% else %}stat-value--ok{% endif %}">
+        {{ no_cover|length }}
+      </span>
+      <span class="stat-footer">
+        {% if total_songs > 0 %}{{ "%.0f"|format(no_cover|length / total_songs * 100) }}% of total{% endif %}
+      </span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">No Lyrics</span>
+      <span class="stat-value {% if no_lyrics %}stat-value--warn{% else %}stat-value--ok{% endif %}">
+        {{ no_lyrics|length }}
+      </span>
+      <span class="stat-footer">
+        {% if total_songs > 0 %}{{ "%.0f"|format(no_lyrics|length / total_songs * 100) }}% of total{% endif %}
+      </span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">No Duration</span>
+      <span class="stat-value {% if no_duration %}stat-value--warn{% else %}stat-value--ok{% endif %}">
+        {{ no_duration|length }}
+      </span>
+      <span class="stat-footer">Duration not detected</span>
+    </article>
+  </section>
+
+  <!-- DETAIL TABLES -->
+  <div class="grid-2">
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">No Cover</h2>
+          <p class="panel-subtitle">{{ no_cover|length }} songs</p>
+        </div>
+      </div>
+      {% if no_cover %}
+      <table>
+        <thead><tr><th>#</th><th>Title</th><th>Artist</th><th></th></tr></thead>
+        <tbody>
+          {% for song in no_cover %}
+          <tr>
+            <td style="color:var(--text-muted);">{{ loop.index }}</td>
+            <td>{{ song.title }}</td>
+            <td style="color:var(--text-muted);">{{ song.artist or '—' }}</td>
+            <td>
+              <a href="{{ url_for('admin_edit_song', song_id=song.id) }}" class="btn-small">Edit</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="empty">All songs have a cover.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">No Lyrics</h2>
+          <p class="panel-subtitle">{{ no_lyrics|length }} songs</p>
+        </div>
+      </div>
+      {% if no_lyrics %}
+      <table>
+        <thead><tr><th>#</th><th>Title</th><th>Artist</th><th></th></tr></thead>
+        <tbody>
+          {% for song in no_lyrics %}
+          <tr>
+            <td style="color:var(--text-muted);">{{ loop.index }}</td>
+            <td>{{ song.title }}</td>
+            <td style="color:var(--text-muted);">{{ song.artist or '—' }}</td>
+            <td>
+              <a href="{{ url_for('admin_edit_song', song_id=song.id) }}" class="btn-small">Edit</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="empty">All songs have lyrics.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">No Duration</h2>
+          <p class="panel-subtitle">{{ no_duration|length }} songs</p>
+        </div>
+      </div>
+      {% if no_duration %}
+      <table>
+        <thead><tr><th>#</th><th>Title</th><th>Artist</th><th></th></tr></thead>
+        <tbody>
+          {% for song in no_duration %}
+          <tr>
+            <td style="color:var(--text-muted);">{{ loop.index }}</td>
+            <td>{{ song.title }}</td>
+            <td style="color:var(--text-muted);">{{ song.artist or '—' }}</td>
+            <td>
+              <a href="{{ url_for('admin_edit_song', song_id=song.id) }}" class="btn-small">Edit</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="empty">All songs have a duration.</p>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}

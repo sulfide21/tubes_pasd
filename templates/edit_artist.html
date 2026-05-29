@@ -1,91 +1,126 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>Edit Artist</title>
-  <style>
-    body { background:#000; color:#fff; font-family:system-ui; padding:24px; }
-    .card { max-width:720px; margin:0 auto; background:#111; border:1px solid rgba(255,255,255,.08); border-radius:14px; padding:18px; }
-    label { display:block; font-size:12px; color:#b3b3b3; margin-top:12px; }
-    input, textarea { width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,.12); background:#0b0b0b; color:#fff; }
-    textarea { min-height:140px; resize:vertical; }
-    .row { display:flex; gap:10px; margin-top:14px; }
-    .btn { border:0; border-radius:999px; padding:10px 14px; cursor:pointer; font-weight:700; }
-    .btn-primary { background:#1db954; color:#000; }
-    .btn-secondary { background:transparent; color:#fff; border:1px solid rgba(255,255,255,.16); }
-    .hint { font-size:12px; color:#9a9a9a; margin-top:6px; }
-    .preview { margin-top:10px; display:flex; align-items:center; gap:12px; }
-    .preview img { width:56px; height:56px; border-radius:50%; object-fit:cover; border:1px solid rgba(255,255,255,.12); background:#0b0b0b; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h2 style="margin:0 0 6px;">Edit Artist</h2>
-    <div style="color:#b3b3b3; font-size:13px;">Update name, avatar (URL), dan bio.</div>
+{% extends "base_admin.html" %}
 
-   <form method="POST"
-      action="{{ url_for('admin_edit_artist_by_id', artist_id=artist.id) }}"
-      style="margin-top:14px;">
+{% block title %}Edit Artist{% endblock %}
+{% block active_nav %}artists{% endblock %}
+{% block page_title %}Edit Artist{% endblock %}
+{% block page_badge %}<span class="adm-badge">{{ artist.name | truncate(28, true, '…') }}</span>{% endblock %}
 
-      <label>Name</label>
-      <input name="name" value="{{ artist.name }}" required>
+{% block styles %}
+<style>
+  .form-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 560px);
+    justify-content: center;
+  }
+  .avatar-preview-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 6px;
+  }
+  .avatar-preview-row img {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid var(--border-subtle);
+    background: #0b0b0b;
+  }
+  .avatar-preview-label { font-size: 11px; color: var(--text-muted); }
+</style>
+{% endblock %}
 
-      <label for="avatar-url">Avatar image URL (opsional)</label>
-      <input id="avatar-url" name="avatar_url" type="text"
-             value="{{ artist.avatar_url or '' }}"
-             placeholder="https://example.com/avatar.jpg" />
-      <div class="hint">
-        Pakai URL http(s). Kalau value kamu path lokal (mis. <code>artist_avatars/a.png</code>) juga boleh.
-      </div>
-
-      <div class="preview" id="avatarPreviewWrap" style="display:none;">
-        <img id="avatarPreview" alt="Avatar preview">
-        <div style="font-size:12px;color:#b3b3b3;">Preview</div>
-      </div>
-
-      <label>Bio</label>
-      <textarea name="bio" placeholder="Artist bio...">{{ artist.bio or '' }}</textarea>
-
-      <div class="row">
-        <button class="btn btn-primary" type="submit">Save</button>
-        <button class="btn btn-secondary" type="button"
-                onclick="window.location.href='{{ url_for('admin_artists') }}'">
-          Cancel
-        </button>
-      </div>
-    </form>
+{% block content %}
+  <div style="max-width:560px; margin:0 auto; text-align:center; padding-bottom:4px;">
+    <h1 class="page-title">Edit Artist</h1>
+    <p class="page-subtitle">Update name, avatar URL, and bio.</p>
   </div>
 
-  <script>
-    (function(){
-      const input = document.getElementById("avatar-url");
-      const wrap  = document.getElementById("avatarPreviewWrap");
-      const img   = document.getElementById("avatarPreview");
+  <section class="form-layout">
+    <form class="form-card" method="POST"
+          action="{{ url_for('admin_edit_artist_by_id', artist_id=artist.id) }}">
 
-      function computeSrc(v){
-        v = (v || "").trim();
-        if (!v) return "";
-        if (v.startsWith("http://") || v.startsWith("https://") || v.startsWith("data:image/")) return v;
-        // fallback: anggap path static relatif
-        return "{{ url_for('static', filename='') }}" + v.replace(/^\/+/, "");
-      }
+      <div class="form-group">
+        <label for="artist-name">Name</label>
+        <input id="artist-name" name="name" type="text" value="{{ artist.name }}" required>
+      </div>
 
-      function refresh(){
-        const src = computeSrc(input.value);
-        if (!src) { wrap.style.display = "none"; img.removeAttribute("src"); return; }
-        img.src = src;
-        wrap.style.display = "flex";
-      }
+      <div class="form-group">
+        <label for="avatar-url">Avatar image URL (optional)</label>
+        <input id="avatar-url" name="avatar_url" type="text"
+               value="{{ artist.avatar_url or '' }}"
+               placeholder="https://example.com/avatar.jpg">
+        <span class="hint">Use an http(s) URL or a local static path like <code style="color:inherit;">artist_avatars/a.png</code>.</span>
+        <div class="avatar-preview-row" id="avatarPreviewWrap" style="display:none;">
+          <img id="avatarPreview" alt="Avatar preview">
+          <span class="avatar-preview-label">Preview</span>
+        </div>
+      </div>
 
-      // init dari server (avatar_src dari app.py)
-      const initial = "{{ avatar_src or '' }}";
-      if (initial) {
-        img.src = initial;
-        wrap.style.display = "flex";
-      }
+      <div class="form-group">
+        <label for="bio-input">Bio</label>
+        <textarea id="bio-input" name="bio" rows="6"
+                  placeholder="Artist bio… (max 10 sentences)">{{ artist.bio or '' }}</textarea>
+        <span class="hint" id="bio-counter">0 / 10 sentences</span>
+      </div>
 
-      input.addEventListener("input", refresh);
-    })();
-  </script>
-</body>
-</html>
+      <div class="form-actions">
+        <a href="{{ url_for('admin_artists') }}" class="btn-secondary">Cancel</a>
+        <button class="btn-primary" type="submit" id="saveBtn">Save</button>
+      </div>
+    </form>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const bioInput   = document.getElementById('bio-input');
+    const bioCounter = document.getElementById('bio-counter');
+    const saveBtn    = document.getElementById('saveBtn');
+
+    function countSentences(text) {
+      if (!text.trim()) return 0;
+      return text.trim().split(/[.!?]+(?:\s+|$)/).filter(s => s.trim().length > 0).length;
+    }
+
+    function updateCounter() {
+      const n = countSentences(bioInput.value);
+      const over = n > 10;
+      bioCounter.textContent = n + ' / 10 sentences';
+      bioCounter.style.color = over ? '#f87171' : 'var(--text-muted)';
+      saveBtn.disabled = over;
+      saveBtn.style.opacity = over ? '0.4' : '1';
+      saveBtn.style.cursor  = over ? 'not-allowed' : 'pointer';
+    }
+
+    bioInput.addEventListener('input', updateCounter);
+    updateCounter();
+  })();
+
+  (function () {
+    const input = document.getElementById('avatar-url');
+    const wrap  = document.getElementById('avatarPreviewWrap');
+    const img   = document.getElementById('avatarPreview');
+
+    function computeSrc(v) {
+      v = (v || '').trim();
+      if (!v) return '';
+      if (v.startsWith('http://') || v.startsWith('https://') || v.startsWith('data:image/')) return v;
+      return "{{ url_for('static', filename='') }}" + v.replace(/^\/+/, '');
+    }
+
+    function refresh() {
+      const src = computeSrc(input.value);
+      if (!src) { wrap.style.display = 'none'; img.removeAttribute('src'); return; }
+      img.src = src;
+      wrap.style.display = 'flex';
+    }
+
+    const initial = "{{ avatar_src or '' }}";
+    if (initial) { img.src = initial; wrap.style.display = 'flex'; }
+
+    input.addEventListener('input', refresh);
+  })();
+</script>
+{% endblock %}

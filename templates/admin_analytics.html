@@ -1,0 +1,294 @@
+{% extends "base_admin.html" %}
+
+{% block title %}Analytics{% endblock %}
+{% block active_nav %}analytics{% endblock %}
+{% block page_title %}Analytics{% endblock %}
+{% block page_badge %}<span class="adm-badge">Insights</span>{% endblock %}
+
+{% block content %}
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div class="page-title-block">
+      <h1 class="page-title">Analytics</h1>
+      <p class="page-subtitle">Search behavior and home page engagement.</p>
+    </div>
+  </div>
+
+  <!-- SEARCH ANALYTICS -->
+  <div class="grid-2">
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Top Search Queries</h2>
+          <p class="panel-subtitle">10 most searched terms</p>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Query</th><th>Count</th></tr></thead>
+        <tbody>
+          {% set max_search = top_searches[0][1] if top_searches else 1 %}
+          {% for q, count in top_searches %}
+          <tr>
+            <td style="color:var(--text-muted);">{{ loop.index }}</td>
+            <td>{{ q }}</td>
+            <td>
+              <div class="bar-cell">
+                <span class="num">{{ count }}</span>
+                <div class="bar-track"><div class="bar-fill" style="width:{{ (count / max_search * 100)|int }}%"></div></div>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No search data yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Top Artists from Search</h2>
+          <p class="panel-subtitle">Artists most clicked in search results</p>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Artist</th><th>Clicks</th></tr></thead>
+        <tbody>
+          {% set max_sa = top_searched_artists[0][1] if top_searched_artists else 1 %}
+          {% for artist_name, clicks in top_searched_artists %}
+          <tr>
+            <td style="color:var(--text-muted);">{{ loop.index }}</td>
+            <td>{{ artist_name }}</td>
+            <td>
+              <div class="bar-cell">
+                <span class="num">{{ clicks }}</span>
+                <div class="bar-track"><div class="bar-fill" style="width:{{ (clicks / max_sa * 100)|int }}%"></div></div>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No data yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Top Songs from Search</h2>
+          <p class="panel-subtitle">Songs most clicked in search results</p>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Title</th><th>Artist</th><th>Clicks</th></tr></thead>
+        <tbody>
+          {% set max_sc = top_searched_songs[0][1] if top_searched_songs else 1 %}
+          {% for song, clicks in top_searched_songs %}
+          <tr>
+            <td style="color:var(--text-muted);">{{ loop.index }}</td>
+            <td>{{ song.title }}</td>
+            <td style="color:var(--text-muted);">{{ song.artist or '—' }}</td>
+            <td>
+              <div class="bar-cell">
+                <span class="num">{{ clicks }}</span>
+                <div class="bar-track"><div class="bar-fill" style="width:{{ (clicks / max_sc * 100)|int }}%"></div></div>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="color:var(--text-muted);padding:12px 4px;">No data yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Top Genres from Search</h2>
+          <p class="panel-subtitle">Genres most clicked in search results</p>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Genre</th><th>Clicks</th></tr></thead>
+        <tbody>
+          {% set max_sg = top_searched_genres[0][1] if top_searched_genres else 1 %}
+          {% for genre, clicks in top_searched_genres %}
+          <tr>
+            <td style="color:var(--text-muted);">{{ loop.index }}</td>
+            <td>{{ genre }}</td>
+            <td>
+              <div class="bar-cell">
+                <span class="num">{{ clicks }}</span>
+                <div class="bar-track"><div class="bar-fill" style="width:{{ (clicks / max_sg * 100)|int }}%"></div></div>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No data yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <!-- SEARCH CLICK-THROUGH -->
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2 class="panel-title">Search Click-through</h2>
+        <p class="panel-subtitle">What users clicked after each search query</p>
+      </div>
+    </div>
+    {% if search_click_summary %}
+    <table>
+      <thead><tr><th>Query</th><th>Result clicked</th><th>Type</th><th>Clicks</th></tr></thead>
+      <tbody>
+        {% for query_str, clicks in search_click_summary %}
+          {% for item in clicks %}
+          <tr>
+            {% if loop.first %}
+            <td rowspan="{{ clicks|length }}" style="vertical-align:top; font-weight:600; padding-top:10px;">
+              "{{ query_str }}"
+              <div style="font-size:11px;color:var(--text-muted);font-weight:400;">{{ clicks|sum(attribute='clicks') }} total</div>
+            </td>
+            {% endif %}
+            <td>{{ item.name }}</td>
+            <td><span class="tag">{{ item.type }}</span></td>
+            <td style="font-weight:600;">{{ item.clicks }}</td>
+          </tr>
+          {% endfor %}
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p style="color:var(--text-muted); font-size:13px;">No click-through data yet.</p>
+    {% endif %}
+  </section>
+
+  <!-- HOME PAGE CLICKS -->
+  <div style="display:flex; align-items:baseline; gap:10px;">
+    <h2 style="font-size:16px; font-weight:700;">Home Page Clicks</h2>
+    <span style="font-size:13px; color:var(--text-muted);">{{ total_home_clicks }} total</span>
+  </div>
+
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2 class="panel-title">Clicks per Section</h2>
+        <p class="panel-subtitle">Which home sections users click most</p>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th>Section</th><th>Clicks</th></tr></thead>
+      <tbody>
+        {% set max_sec = home_clicks_by_section[0][1] if home_clicks_by_section else 1 %}
+        {% for section, clicks in home_clicks_by_section %}
+        <tr>
+          <td>{{ section }}</td>
+          <td>
+            <div class="bar-cell">
+              <span class="num">{{ clicks }}</span>
+              <div class="bar-track"><div class="bar-fill" style="width:{{ (clicks / max_sec * 100)|int }}%"></div></div>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="2" style="color:var(--text-muted);padding:12px 4px;">No data yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <div class="grid-2">
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Top Songs from Home</h2>
+          <p class="panel-subtitle">Most clicked songs on the home page</p>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Title</th><th>Artist</th><th>Clicks</th></tr></thead>
+        <tbody>
+          {% set max_hs = top_home_songs[0][1] if top_home_songs else 1 %}
+          {% for song, clicks in top_home_songs %}
+          <tr>
+            <td style="color:var(--text-muted);">{{ loop.index }}</td>
+            <td>{{ song.title }}</td>
+            <td style="color:var(--text-muted)">{{ song.artist }}</td>
+            <td>
+              <div class="bar-cell">
+                <span class="num">{{ clicks }}</span>
+                <div class="bar-track"><div class="bar-fill" style="width:{{ (clicks / max_hs * 100)|int }}%"></div></div>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="color:var(--text-muted);padding:12px 4px;">No data yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Top Albums from Home</h2>
+          <p class="panel-subtitle">Most clicked albums on the home page</p>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Album</th><th>Clicks</th></tr></thead>
+        <tbody>
+          {% set max_ha = top_home_albums[0][1] if top_home_albums else 1 %}
+          {% for album_name, clicks in top_home_albums %}
+          <tr>
+            <td style="color:var(--text-muted);">{{ loop.index }}</td>
+            <td>{{ album_name }}</td>
+            <td>
+              <div class="bar-cell">
+                <span class="num">{{ clicks }}</span>
+                <div class="bar-track"><div class="bar-fill" style="width:{{ (clicks / max_ha * 100)|int }}%"></div></div>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No data yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Top Genres from Home</h2>
+          <p class="panel-subtitle">Most clicked genres on the home page</p>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Genre</th><th>Clicks</th></tr></thead>
+        <tbody>
+          {% set max_hg = top_home_genres[0][1] if top_home_genres else 1 %}
+          {% for genre_name, clicks in top_home_genres %}
+          <tr>
+            <td style="color:var(--text-muted);">{{ loop.index }}</td>
+            <td>{{ genre_name }}</td>
+            <td>
+              <div class="bar-cell">
+                <span class="num">{{ clicks }}</span>
+                <div class="bar-track"><div class="bar-fill" style="width:{{ (clicks / max_hg * 100)|int }}%"></div></div>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No data yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </div>
+{% endblock %}

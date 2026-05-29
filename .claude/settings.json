@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(.venvScriptspython.exe -c ' *)",
+      "Bash(.\\\\venv\\\\Scripts\\\\python.exe -c \"import ast; ast.parse\\(open\\('app.py'\\).read\\(\\)\\); print\\('app.py OK'\\)\")",
+      "Bash(.\\\\venv\\\\Scripts\\\\python.exe -c \"import ast; f=open\\('templates/base_shell.html'\\).read\\(\\); print\\('HTML OK, len:', len\\(f\\)\\)\")",
+      "Read(//mnt/c/Users/Abraham/Documents/SMT3/**)",
+      "Bash(python3 -c ' *)",
+      "PowerShell(cd \"c:\\\\Users\\\\Abraham\\\\Documents\\\\SMT3\\\\tubes_strukdat\"; $p = Start-Process -FilePath \".\\\\venv\\\\Scripts\\\\python.exe\" -ArgumentList \"app.py\" -PassThru -NoNewWindow -RedirectStandardOutput \"$env:TEMP\\\\flask_out.txt\" -RedirectStandardError \"$env:TEMP\\\\flask_err.txt\"; Start-Sleep 4; $p.Kill\\(\\); Get-Content \"$env:TEMP\\\\flask_out.txt\",\"$env:TEMP\\\\flask_err.txt\" -ErrorAction SilentlyContinue | Select-Object -First 20)",
+      "PowerShell(cd \"c:\\\\Users\\\\Abraham\\\\Documents\\\\SMT3\\\\tubes_strukdat\"; $p = Start-Process -FilePath \".\\\\venv\\\\Scripts\\\\python.exe\" -ArgumentList \"app.py\" -PassThru -NoNewWindow -RedirectStandardError \"$env:TEMP\\\\flask_err2.txt\"; Start-Sleep 3; $out = Get-Content \"$env:TEMP\\\\flask_err2.txt\" -ErrorAction SilentlyContinue | Select-Object -First 8; Write-Output $out; $p.Id)",
+      "PowerShell(Stop-Process -Id 15764 -Force -ErrorAction SilentlyContinue)",
+      "Bash(python -c ' *)",
+      "Bash(xargs -I{} basename {})",
+      "Bash(git config *)",
+      "Bash(git remote *)",
+      "Bash(git push *)"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\Abraham\\.claude\\projects\\c--Users-Abraham-Documents-SMT3-tubes-strukdat\\memory"
+    ]
+  }
+}

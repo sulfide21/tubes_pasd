@@ -1,0 +1,235 @@
+{% extends "base_admin.html" %}
+
+{% block title %}Users{% endblock %}
+{% block active_nav %}users{% endblock %}
+{% block page_title %}Users{% endblock %}
+{% block page_badge %}<span class="adm-badge">Management</span>{% endblock %}
+
+{% block styles %}
+<style>
+  .user-cell { display: flex; align-items: center; gap: 8px; }
+  .user-name  { font-weight: 500; font-size: 12px; }
+  .user-email { font-size: 11px; color: var(--text-muted); }
+  .avatar-small {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #222;
+    border: 1px solid var(--border-subtle);
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .toolbar { display: flex; gap: 10px; align-items: center; }
+</style>
+{% endblock %}
+
+{% block content %}
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div class="page-title-block">
+      <h1 class="page-title">Users</h1>
+      <p class="page-subtitle">All registered accounts and their activity.</p>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <section class="stats-grid">
+    <article class="stat-card">
+      <span class="stat-label">Total Users</span>
+      <span class="stat-value">{{ total_users }}</span>
+      <span class="stat-footer">All registered accounts</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Online Now</span>
+      <span class="stat-value">{{ active_count }}</span>
+      <span class="stat-footer">Currently logged in</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">New (30d)</span>
+      <span class="stat-value">{{ new_this_month }}</span>
+      <span class="stat-footer">Registered in last 30 days</span>
+    </article>
+  </section>
+
+  <!-- USER TABLE -->
+  <section class="panel">
+    <div class="toolbar">
+      <h2 class="panel-title">All Users</h2>
+      <input class="search-input" id="userSearch" type="text" placeholder="Search name or email…"
+             style="max-width:260px; border-radius:999px; padding:7px 14px;">
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>User</th>
+          <th>Role</th>
+          <th>Joined</th>
+          <th>Last Login</th>
+          <th>Plays</th>
+          <th>Playlists</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="userTableBody">
+        {% for s in user_stats %}
+        {% set u = s.user %}
+        <tr data-name="{{ u.display_name|lower }}" data-email="{{ u.email|lower }}">
+          <td style="color:var(--text-muted);">{{ loop.index }}</td>
+          <td>
+            <div class="user-cell">
+              <div class="avatar-small">{{ (u.display_name or 'U')[0]|upper }}</div>
+              <div>
+                <div class="user-name">{{ u.display_name }}</div>
+                <div class="user-email">{{ u.email }}</div>
+              </div>
+            </div>
+          </td>
+          <td>
+            {% if u.role == 'admin' %}
+              <span class="badge badge--orange">admin</span>
+            {% else %}
+              <span class="badge">user</span>
+            {% endif %}
+          </td>
+          <td style="color:var(--text-muted); font-size:11px;">
+            {% if u.created_at %}{{ u.created_at.strftime('%d %b %Y') }}{% else %}—{% endif %}
+          </td>
+          <td style="color:var(--text-muted); font-size:11px;">
+            {% if u.last_login %}{{ u.last_login.strftime('%d %b %Y') }}{% else %}<span>Never</span>{% endif %}
+          </td>
+          <td>{{ s.play_count }}</td>
+          <td>{{ s.playlist_count }}</td>
+          <td>
+            {% if s.is_online %}
+              <span class="badge badge--green">● Online</span>
+            {% else %}
+              <span class="badge badge--gray">Offline</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" style="color:var(--text-muted);padding:16px 10px;">No users yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <!-- REGISTRATION CHART -->
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2 class="panel-title">New Registrations</h2>
+        <p class="panel-subtitle">Sign-ups over the last 7 days.</p>
+      </div>
+    </div>
+    <div style="display:flex; align-items:flex-end; gap:8px; height:80px; padding:4px 0;">
+      {% set max_reg = reg_days | map(attribute='count') | max %}
+      {% for day in reg_days %}
+      <div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:4px;">
+        <span style="font-size:10px; color:var(--text-muted);">{{ day.count }}</span>
+        <div style="width:100%; border-radius:3px 3px 0 0; height:{{ ((day.count / (max_reg if max_reg > 0 else 1)) * 52)|int + 4 }}px; background:{% if day.count > 0 %}rgba(255,255,255,.75){% else %}rgba(255,255,255,.07){% endif %};"></div>
+        <span style="font-size:9px; color:var(--text-muted);">{{ day.label }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- USER SEGMENTATION -->
+  <div class="grid-2">
+    <section class="panel">
+      <div class="panel-header"><div>
+        <h2 class="panel-title">Power Users</h2>
+        <p class="panel-subtitle">Top 5 users by total plays</p>
+      </div></div>
+      <table>
+        <thead><tr><th>#</th><th>User</th><th>Plays</th></tr></thead>
+        <tbody>
+          {% for u, plays in power_users %}
+          <tr>
+            <td style="color:var(--text-muted);">{{ loop.index }}</td>
+            <td>
+              <div style="font-weight:500; font-size:12px;">{{ u.display_name or u.email }}</div>
+              <div style="font-size:11px;color:var(--text-muted);">{{ u.email }}</div>
+            </td>
+            <td style="font-weight:600;">{{ plays }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No play data yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header"><div>
+        <h2 class="panel-title">Most Playlists</h2>
+        <p class="panel-subtitle">Top 5 users by playlist count</p>
+      </div></div>
+      <table>
+        <thead><tr><th>#</th><th>User</th><th>Playlists</th></tr></thead>
+        <tbody>
+          {% for u, playlists in top_playlist_users %}
+          <tr>
+            <td style="color:var(--text-muted);">{{ loop.index }}</td>
+            <td>
+              <div style="font-weight:500; font-size:12px;">{{ u.display_name or u.email }}</div>
+              <div style="font-size:11px;color:var(--text-muted);">{{ u.email }}</div>
+            </td>
+            <td style="font-weight:600;">{{ playlists }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No playlist data.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header"><div>
+        <h2 class="panel-title">Top MusicAI Users</h2>
+        <p class="panel-subtitle">Top 5 users by bot interaction count</p>
+      </div></div>
+      <table>
+        <thead><tr><th>#</th><th>User</th><th>Chats</th></tr></thead>
+        <tbody>
+          {% for u, chats in top_bot_users %}
+          <tr>
+            <td style="color:var(--text-muted);">{{ loop.index }}</td>
+            <td>
+              <div style="font-weight:500; font-size:12px;">{{ u.display_name or u.email }}</div>
+              <div style="font-size:11px;color:var(--text-muted);">{{ u.email }}</div>
+            </td>
+            <td style="font-weight:600;">{{ chats }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No bot interactions yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const search = document.getElementById('userSearch');
+    const rows   = document.querySelectorAll('#userTableBody tr[data-name]');
+    if (search) {
+      search.addEventListener('input', function () {
+        const q = this.value.trim().toLowerCase();
+        rows.forEach(row => {
+          const match = !q || row.dataset.name.includes(q) || row.dataset.email.includes(q);
+          row.style.display = match ? '' : 'none';
+        });
+      });
+    }
+  });
+</script>
+{% endblock %}
