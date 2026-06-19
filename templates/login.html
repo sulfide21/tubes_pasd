@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Log in — MyMusic</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}" />
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-shell">
+
+      <div class="auth-top">
+        <a class="brand" href="{{ url_for('index') }}">
+          <span class="brand__dot">♪</span>
+          <span class="brand__name">MyMusic</span>
+        </a>
+      </div>
+
+      <div class="card">
+        <div class="progress"><div class="progress__fill" id="progressFill"></div></div>
+
+        {% if error %}
+          <div id="errorBox" class="alert alert--inline">{{ error }}</div>
+        {% else %}
+          <div id="errorBox" class="alert alert--inline" style="display:none;"></div>
+        {% endif %}
+
+        <form id="loginForm" method="post" action="{{ url_for('login') }}">
+
+          <!-- STEP 1: identifier -->
+          <section class="step step--active" data-step="1">
+            <div class="step-head">
+              <div>
+                <div class="step-eyebrow">Step 1 of 2</div>
+                <div class="step-title">Log in to MyMusic</div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="login-username">Email or username</label>
+              <input class="input" id="login-username" name="login_id" type="text"
+                     placeholder="name@example.com" autocomplete="username" autofocus />
+            </div>
+
+            <button class="btn btn--primary" style="margin-top:20px;" data-next type="button">Continue</button>
+
+            <div class="alt-line">
+              Don't have an account?
+              <a class="link" href="{{ url_for('signup') }}">Sign up</a>
+            </div>
+          </section>
+
+          <!-- STEP 2: password -->
+          <section class="step" data-step="2">
+            <div class="step-head">
+              <button class="back-btn" type="button" data-back>‹</button>
+              <div>
+                <div class="step-eyebrow">Step 2 of 2</div>
+                <div class="step-title">Enter your password</div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="login-password">Password</label>
+              <div class="password-row">
+                <input class="input" id="login-password" name="password" type="password"
+                       placeholder="Your password" autocomplete="current-password" />
+                <button type="button" class="password-toggle" id="togglePwd" aria-label="Show password">👁</button>
+              </div>
+            </div>
+
+            <div class="muted-link">Forgot your password?</div>
+
+            <button class="btn btn--primary" style="margin-top:20px;" type="submit">Log in</button>
+
+            <div class="alt-line">
+              Don't have an account?
+              <a class="link" href="{{ url_for('signup') }}">Sign up</a>
+            </div>
+          </section>
+
+        </form>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const steps        = document.querySelectorAll('.step');
+  const progressFill = document.getElementById('progressFill');
+  const totalSteps   = steps.length;
+  const loginForm    = document.getElementById('loginForm');
+  const errorBox     = document.getElementById('errorBox');
+  const inputLogin   = document.getElementById('login-username');
+  const inputPass    = document.getElementById('login-password');
+  let currentStep    = 1;
+
+  function showStep(step) {
+    currentStep = step;
+    steps.forEach(section => {
+      section.classList.toggle('step--active', Number(section.dataset.step) === step);
+    });
+    progressFill.style.width = (step / totalSteps) * 100 + '%';
+    if (step === 2) setTimeout(() => inputPass && inputPass.focus(), 50);
+  }
+
+  document.querySelectorAll('[data-next]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (!inputLogin.value.trim()) {
+        errorBox.textContent = 'Please enter your email or username.';
+        errorBox.style.display = 'block';
+        inputLogin.focus();
+        return;
+      }
+      if (currentStep < totalSteps) showStep(currentStep + 1);
+    });
+  });
+
+  document.querySelectorAll('[data-back]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (currentStep > 1) showStep(currentStep - 1);
+    });
+  });
+
+  function clearError() {
+    errorBox.style.display = 'none';
+    errorBox.textContent = '';
+  }
+  inputLogin.addEventListener('input', clearError);
+  inputPass.addEventListener('input', clearError);
+
+  loginForm.addEventListener('submit', function (e) {
+    if (!inputLogin.value.trim() || !inputPass.value) {
+      e.preventDefault();
+      errorBox.textContent = 'Email/username and password are required.';
+      errorBox.style.display = 'block';
+    }
+  });
+
+  document.getElementById('togglePwd').addEventListener('click', () => {
+    inputPass.type = inputPass.type === 'password' ? 'text' : 'password';
+  });
+
+  // If the server returned an error, start on the password step so it's visible.
+  showStep({% if error %}2{% else %}1{% endif %});
+</script>
+</body>
+</html>

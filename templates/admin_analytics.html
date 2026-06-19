@@ -1,0 +1,1104 @@
+{% extends "base_admin.html" %}
+
+{% block title %}Analytics{% endblock %}
+{% block active_nav %}analytics{% endblock %}
+{% block page_title %}Analytics{% endblock %}
+{% block page_badge %}<span class="adm-badge">Insights</span>{% endblock %}
+
+{% block styles %}
+<style>
+  /* Kill the scroll container's top padding ONLY on this page so the sticky tab bar
+     can pin flush at the very top (top padding was the gap content peeked through). */
+  .adm-content { padding-top: 0; }
+
+  /* sticky tab navigation */
+  .atab-nav {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+    background: var(--bg-page);
+    margin: 0 -28px;            /* bleed over the side padding only */
+    padding: 16px 28px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .atab-btn {
+    border: 1px solid var(--border-subtle);
+    background: transparent;
+    color: var(--text-muted);
+    border-radius: 999px;
+    padding: 7px 15px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: background .12s, color .12s, border-color .12s;
+  }
+  .atab-btn:hover { color: var(--text-main); border-color: rgba(255,255,255,.3); }
+  .atab-btn.is-active { background: #fff; color: #000; border-color: #fff; }
+  .atab-btn i { width: 15px; height: 15px; }
+
+  /* each tab's content */
+  .atab-panel { display: none; flex-direction: column; gap: 16px; }
+  .atab-panel.is-active { display: flex; }
+  .atab-section-label {
+    display: flex; align-items: baseline; gap: 10px;
+    font-size: 16px; font-weight: 700; margin-top: 2px;
+  }
+  .atab-section-label span { font-size: 13px; color: var(--text-muted); font-weight: 400; }
+</style>
+{% endblock %}
+
+{% block content %}
+  <!-- TAB NAV (page header is redundant with the topbar's "Analytics / Insights") -->
+  <div class="atab-nav" id="atabNav">
+    <button class="atab-btn" data-tab="search"><i data-lucide="search"></i>Search</button>
+    <button class="atab-btn" data-tab="home"><i data-lucide="house"></i>Home &amp; Pages</button>
+    <button class="atab-btn" data-tab="playback"><i data-lucide="play"></i>Playback</button>
+    <button class="atab-btn" data-tab="engagement"><i data-lucide="heart"></i>Engagement</button>
+    <button class="atab-btn" data-tab="recs"><i data-lucide="sparkles"></i>Recommendations</button>
+    <button class="atab-btn" data-tab="bot"><i data-lucide="bot"></i>Bot</button>
+    <button class="atab-btn" data-tab="users"><i data-lucide="users"></i>Users</button>
+  </div>
+
+  <!-- ============ SEARCH ============ -->
+  <section class="atab-panel" data-tab="search">
+    <div class="grid-2">
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Top Search Queries</h2>
+          <p class="panel-subtitle">10 most searched terms</p>
+        </div></div>
+        <table>
+          <thead><tr><th>#</th><th>Query</th><th>Count</th></tr></thead>
+          <tbody>
+            {% set max_search = top_searches[0][1] if top_searches else 1 %}
+            {% for q, count in top_searches %}
+            <tr>
+              <td style="color:var(--text-muted);">{{ loop.index }}</td>
+              <td>{{ q }}</td>
+              <td><div class="bar-cell"><span class="num">{{ count }}</span>
+                <div class="bar-track"><div class="bar-fill" style="width:{{ (count / max_search * 100)|int }}%"></div></div></div></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No search data yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Top Artists from Search</h2>
+          <p class="panel-subtitle">Artists most clicked in search results</p>
+        </div></div>
+        <table>
+          <thead><tr><th>#</th><th>Artist</th><th>Clicks</th></tr></thead>
+          <tbody>
+            {% set max_sa = top_searched_artists[0][1] if top_searched_artists else 1 %}
+            {% for artist_name, clicks in top_searched_artists %}
+            <tr>
+              <td style="color:var(--text-muted);">{{ loop.index }}</td>
+              <td>{{ artist_name }}</td>
+              <td><div class="bar-cell"><span class="num">{{ clicks }}</span>
+                <div class="bar-track"><div class="bar-fill" style="width:{{ (clicks / max_sa * 100)|int }}%"></div></div></div></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No data yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Top Songs from Search</h2>
+          <p class="panel-subtitle">Songs most clicked in search results</p>
+        </div></div>
+        <table>
+          <thead><tr><th>#</th><th>Title</th><th>Artist</th><th>Clicks</th></tr></thead>
+          <tbody>
+            {% set max_sc = top_searched_songs[0][1] if top_searched_songs else 1 %}
+            {% for song, clicks in top_searched_songs %}
+            <tr>
+              <td style="color:var(--text-muted);">{{ loop.index }}</td>
+              <td>{{ song.title }}</td>
+              <td style="color:var(--text-muted);">{{ song.artist or '—' }}</td>
+              <td><div class="bar-cell"><span class="num">{{ clicks }}</span>
+                <div class="bar-track"><div class="bar-fill" style="width:{{ (clicks / max_sc * 100)|int }}%"></div></div></div></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" style="color:var(--text-muted);padding:12px 4px;">No data yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Top Genres from Search</h2>
+          <p class="panel-subtitle">Genres most clicked in search results</p>
+        </div></div>
+        <table>
+          <thead><tr><th>#</th><th>Genre</th><th>Clicks</th></tr></thead>
+          <tbody>
+            {% set max_sg = top_searched_genres[0][1] if top_searched_genres else 1 %}
+            {% for genre, clicks in top_searched_genres %}
+            <tr>
+              <td style="color:var(--text-muted);">{{ loop.index }}</td>
+              <td>{{ genre }}</td>
+              <td><div class="bar-cell"><span class="num">{{ clicks }}</span>
+                <div class="bar-track"><div class="bar-fill" style="width:{{ (clicks / max_sg * 100)|int }}%"></div></div></div></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No data yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="panel-header"><div>
+        <h2 class="panel-title">Search Click-through</h2>
+        <p class="panel-subtitle">What users clicked after each search query</p>
+      </div></div>
+      {% if search_click_summary %}
+      <table>
+        <thead><tr><th>Query</th><th>Result clicked</th><th>Type</th><th>Clicks</th></tr></thead>
+        <tbody>
+          {% for query_str, clicks in search_click_summary %}
+            {% for item in clicks %}
+            <tr>
+              {% if loop.first %}
+              <td rowspan="{{ clicks|length }}" style="vertical-align:top; font-weight:600; padding-top:10px;">
+                "{{ query_str }}"
+                <div style="font-size:11px;color:var(--text-muted);font-weight:400;">{{ clicks|sum(attribute='clicks') }} total</div>
+              </td>
+              {% endif %}
+              <td>{{ item.name }}</td>
+              <td><span class="tag">{{ item.type }}</span></td>
+              <td style="font-weight:600;">{{ item.clicks }}</td>
+            </tr>
+            {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p style="color:var(--text-muted); font-size:13px;">No click-through data yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-header"><div>
+        <h2 class="panel-title">Zero-Result Searches</h2>
+        <p class="panel-subtitle">Queries that returned nothing — library gaps</p>
+      </div></div>
+      <table>
+        <thead><tr><th>#</th><th>Query</th><th>Times</th></tr></thead>
+        <tbody>
+          {% for query, count in zero_result_searches %}
+          <tr>
+            <td style="color:var(--text-muted);">{{ loop.index }}</td>
+            <td>{{ query }}</td>
+            <td>{{ count }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No zero-result searches yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </section>
+
+  <!-- ============ HOME & PAGES ============ -->
+  <section class="atab-panel" data-tab="home">
+    <div class="atab-section-label">Home Page Clicks <span>{{ total_home_clicks }} total</span></div>
+
+    <section class="panel">
+      <div class="panel-header"><div>
+        <h2 class="panel-title">Clicks per Section</h2>
+        <p class="panel-subtitle">Which home sections users click most</p>
+      </div></div>
+      <table>
+        <thead><tr><th>Section</th><th>Clicks</th></tr></thead>
+        <tbody>
+          {% set max_sec = home_clicks_by_section[0][1] if home_clicks_by_section else 1 %}
+          {% for section, clicks in home_clicks_by_section %}
+          <tr>
+            <td>{{ section }}</td>
+            <td><div class="bar-cell"><span class="num">{{ clicks }}</span>
+              <div class="bar-track"><div class="bar-fill" style="width:{{ (clicks / max_sec * 100)|int }}%"></div></div></div></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="2" style="color:var(--text-muted);padding:12px 4px;">No data yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <div class="grid-2">
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Top Songs from Home</h2>
+          <p class="panel-subtitle">Songs clicked from home, ranked by total listen time</p>
+        </div></div>
+        <table>
+          <thead><tr><th>#</th><th>Title</th><th>Artist</th><th>Listen time</th></tr></thead>
+          <tbody>
+            {% set max_hs = (top_home_songs[0][1] if top_home_songs else 1) or 1 %}
+            {% for song, ms in top_home_songs %}
+            <tr>
+              <td style="color:var(--text-muted);">{{ loop.index }}</td>
+              <td>{{ song.title }}</td>
+              <td style="color:var(--text-muted)">{{ song.artist }}</td>
+              <td><div class="bar-cell"><span class="num">{{ ((ms/3600000)|round(1) ~ 'h') if ms >= 3600000 else ((ms/60000)|round(1) ~ 'm') }}</span>
+                <div class="bar-track"><div class="bar-fill" style="width:{{ (ms / max_hs * 100)|int }}%"></div></div></div></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" style="color:var(--text-muted);padding:12px 4px;">No data yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Top Albums from Home</h2>
+          <p class="panel-subtitle">Albums clicked from home, ranked by their songs' total listen time</p>
+        </div></div>
+        <table>
+          <thead><tr><th>#</th><th>Album</th><th>Listen time</th></tr></thead>
+          <tbody>
+            {% set max_ha = (top_home_albums[0][1] if top_home_albums else 1) or 1 %}
+            {% for album_name, ms in top_home_albums %}
+            <tr>
+              <td style="color:var(--text-muted);">{{ loop.index }}</td>
+              <td>{{ album_name }}</td>
+              <td><div class="bar-cell"><span class="num">{{ ((ms/3600000)|round(1) ~ 'h') if ms >= 3600000 else ((ms/60000)|round(1) ~ 'm') }}</span>
+                <div class="bar-track"><div class="bar-fill" style="width:{{ (ms / max_ha * 100)|int }}%"></div></div></div></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No data yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <div class="atab-section-label">Visited Pages</div>
+    <div class="grid-2">
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Top Visited Artist Pages</h2>
+          <p class="panel-subtitle">Most viewed artist pages (all time)</p>
+        </div></div>
+        <table>
+          <thead><tr><th>#</th><th>Artist</th><th>Visits</th><th>Unique</th></tr></thead>
+          <tbody>
+            {% for name, visits, uniq in top_visited_artists %}
+            <tr>
+              <td style="color:var(--text-muted);">{{ loop.index }}</td>
+              <td>{{ name }}</td>
+              <td>{{ visits }}</td>
+              <td style="color:var(--text-muted);">{{ uniq }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" style="color:var(--text-muted);padding:12px 4px;">No data yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Top Visited Genre Pages</h2>
+          <p class="panel-subtitle">Most viewed genre pages (all time)</p>
+        </div></div>
+        <table>
+          <thead><tr><th>#</th><th>Genre</th><th>Visits</th></tr></thead>
+          <tbody>
+            {% set max_gv = top_visited_genre_pages[0][1] if top_visited_genre_pages else 1 %}
+            {% for name, visits in top_visited_genre_pages %}
+            <tr>
+              <td style="color:var(--text-muted);">{{ loop.index }}</td>
+              <td>{{ name }}</td>
+              <td><div class="bar-cell"><span class="num">{{ visits }}</span>
+                <div class="bar-track"><div class="bar-fill" style="width:{{ (visits / max_gv * 100)|int }}%"></div></div></div></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No data yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============ PLAYBACK ============ -->
+  <section class="atab-panel" data-tab="playback">
+    <div class="grid-2">
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Top 10 Most Played</h2>
+          <p class="panel-subtitle">Songs with the most play events (all time)</p>
+        </div></div>
+        <table>
+          <thead><tr><th>#</th><th>Title</th><th>Artist</th><th>Plays</th></tr></thead>
+          <tbody>
+            {% for song, plays in top_songs %}
+            <tr>
+              <td style="color:var(--text-muted);">{{ loop.index }}</td>
+              <td>{{ song.title }}</td>
+              <td style="color:var(--text-muted);">{{ song.artist }}</td>
+              <td style="font-weight:600;">{{ plays }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" style="color:var(--text-muted);padding:12px 4px;">No play data yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Top Played Artists</h2>
+          <p class="panel-subtitle">Artists with the most total plays (all time)</p>
+        </div></div>
+        <table>
+          <thead><tr><th>#</th><th>Artist</th><th>Plays</th></tr></thead>
+          <tbody>
+            {% set max_tpa = top_played_artists[0][1] if top_played_artists else 1 %}
+            {% for artist_name, plays in top_played_artists %}
+            <tr>
+              <td style="color:var(--text-muted);">{{ loop.index }}</td>
+              <td>{{ artist_name }}</td>
+              <td><div class="bar-cell"><span class="num">{{ plays }}</span>
+                <div class="bar-track"><div class="bar-fill" style="width:{{ (plays / max_tpa * 100)|int }}%"></div></div></div></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No play data yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <div class="grid-2">
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Play Source Breakdown</h2>
+          <p class="panel-subtitle">Where plays are coming from</p>
+        </div></div>
+        <table>
+          <thead><tr><th>Source</th><th>Plays</th></tr></thead>
+          <tbody>
+            {% set max_ps = play_source_breakdown[0][1] if play_source_breakdown else 1 %}
+            {% for source, count in play_source_breakdown %}
+            <tr>
+              <td>{{ source }}</td>
+              <td><div class="bar-cell"><span class="num">{{ count }}</span>
+                <div class="bar-track"><div class="bar-fill" style="width:{{ (count / max_ps * 100)|int }}%"></div></div></div></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="2" style="color:var(--text-muted);padding:12px 4px;">No data yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Discovery Source Quality</h2>
+          <p class="panel-subtitle">Play source with completion rate</p>
+        </div></div>
+        <table>
+          <thead><tr><th>Source</th><th>Plays</th><th>Completion</th></tr></thead>
+          <tbody>
+            {% for source, total, completed in play_source_quality %}
+            {% set pct = ((completed / total) * 100)|int if total > 0 else 0 %}
+            <tr>
+              <td>{{ source }}</td>
+              <td style="color:var(--text-muted);">{{ total }}</td>
+              <td style="font-weight:600;">{{ pct }}%</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No data yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="panel-header"><div>
+        <h2 class="panel-title">Play Trends (Last 30 Days)</h2>
+        <p class="panel-subtitle">Total play events per day</p>
+      </div></div>
+      {% if play_trends %}
+      {% set n = play_trends | length %}
+      {% set maxp = (play_trends | map(attribute='plays') | max) or 1 %}
+      {% set ns = namespace(line='') %}
+      {% for row in play_trends %}
+        {% set x = (loop.index0 / (n - 1) * 1000) if n > 1 else 500 %}
+        {% set y = 180 - (row.plays / maxp * 170) %}
+        {% set ns.line = ns.line ~ (x|round(1)) ~ ',' ~ (y|round(1)) ~ ' ' %}
+      {% endfor %}
+      <div style="position:relative;">
+        <svg viewBox="0 0 1000 180" preserveAspectRatio="none" style="width:100%; height:200px; display:block;">
+          <defs><linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#a3e635" stop-opacity="0.45"/>
+            <stop offset="100%" stop-color="#a3e635" stop-opacity="0"/>
+          </linearGradient></defs>
+          <polygon points="0,180 {{ ns.line }} 1000,180" fill="url(#trendGrad)"/>
+          <polyline points="{{ ns.line }}" fill="none" stroke="#a3e635" stroke-width="2"
+                    vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+        <span style="position:absolute; top:0; left:0; font-size:11px; color:var(--text-muted);">peak {{ maxp }}</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted); margin-top:6px; font-variant-numeric:tabular-nums;">
+        <span>{{ play_trends[0].day }}</span>
+        <span>{{ play_trends[-1].day }}</span>
+      </div>
+      {% else %}
+      <p style="color:var(--text-muted); font-size:13px;">No play data in the last 30 days.</p>
+      {% endif %}
+    </section>
+
+    <!-- Listen-through / retention -->
+    <section class="panel">
+      <div class="panel-header"><div>
+        <h2 class="panel-title">Listen-Through Distribution</h2>
+        <p class="panel-subtitle">How far into songs users actually listen — duration played ÷ song length, capped at 100% ({{ listen_total }} plays measured)</p>
+      </div></div>
+      <div style="display:flex; gap:32px; margin-bottom:16px; flex-wrap:wrap;">
+        <div>
+          <div style="font-size:22px; font-weight:700;">{{ avg_listen_through|round(1) }}%</div>
+          <div style="font-size:12px; color:var(--text-muted);">Avg listen-through</div>
+        </div>
+        <div>
+          <div style="font-size:22px; font-weight:700;">{{ listen_total }}</div>
+          <div style="font-size:12px; color:var(--text-muted);">Plays measured</div>
+        </div>
+      </div>
+      {% if listen_total %}
+      <table>
+        <thead><tr><th>Listened</th><th>Plays</th></tr></thead>
+        <tbody>
+          {% set max_lb = listen_buckets | map(attribute='count') | max %}
+          {% for b in listen_buckets %}
+          <tr>
+            <td>{{ b.label }}</td>
+            <td><div class="bar-cell"><span class="num">{{ b.count }}</span>
+              <div class="bar-track"><div class="bar-fill" style="width:{{ (b.count / max_lb * 100)|int if max_lb else 0 }}%"></div></div></div></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p style="color:var(--text-muted); font-size:13px;">No duration data recorded yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-header"><div>
+        <h2 class="panel-title">Song Retention</h2>
+        <p class="panel-subtitle">Avg listen-through per song (min 3 plays) — filter by retention band &amp; play count</p>
+      </div></div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; align-items:center;">
+        <select id="retRange" class="ret-filter">
+          <option value="all">All retention</option>
+          <option value="0-10">0–10%</option>
+          <option value="10-25">10–25%</option>
+          <option value="25-50">25–50%</option>
+          <option value="50-75">50–75%</option>
+          <option value="75-100">75–100%</option>
+        </select>
+        <select id="retPlays" class="ret-filter">
+          <option value="3">3+ plays</option>
+          <option value="10">10+ plays</option>
+          <option value="25">25+ plays</option>
+          <option value="50">50+ plays</option>
+          <option value="100">100+ plays</option>
+        </select>
+        <select id="retSort" class="ret-filter">
+          <option value="avg_desc">Highest retention</option>
+          <option value="avg_asc">Lowest retention</option>
+          <option value="plays_desc">Most plays</option>
+        </select>
+        <select id="retLimit" class="ret-filter">
+          <option value="5" selected>Show 5</option>
+          <option value="10">Show 10</option>
+          <option value="25">Show 25</option>
+          <option value="50">Show 50</option>
+          <option value="100">Show 100</option>
+          <option value="500">Show 500</option>
+          <option value="1000">Show 1000</option>
+        </select>
+        <span id="retCount" style="margin-left:auto; font-size:12px; color:var(--text-muted);"></span>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Title</th><th>Artist</th><th>Avg</th><th>Plays</th></tr></thead>
+        <tbody id="retBody">
+          {% for r in retention_songs %}
+          <tr data-avg="{{ r.avg }}" data-plays="{{ r.plays }}">
+            <td class="ret-idx" style="color:var(--text-muted);"></td>
+            <td>{{ r.title }}</td>
+            <td style="color:var(--text-muted);">{{ r.artist }}</td>
+            <td style="font-weight:600; color:{% if r.avg >= 50 %}#a3e635{% elif r.avg >= 25 %}#fbbf24{% else %}#f87171{% endif %};">{{ r.avg|round(0)|int }}%</td>
+            <td style="color:var(--text-muted);">{{ r.plays }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" style="color:var(--text-muted);padding:12px 4px;">Not enough data (need ≥ 3 plays per song).</td></tr>
+          {% endfor %}
+          <tr id="retEmpty" style="display:none;"><td colspan="5" style="color:var(--text-muted);padding:12px 4px;">No songs match these filters.</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <style>
+      .ret-filter { background: #242424; color: #fff; border: 1px solid rgba(255,255,255,.14); border-radius: 6px; padding: 6px 10px; font-size: 12px; cursor: pointer; }
+    </style>
+    <script>
+      (function(){
+        const body = document.getElementById('retBody');
+        if (!body) return;
+        const rows = Array.from(body.querySelectorAll('tr[data-avg]'));
+        const empty = document.getElementById('retEmpty');
+        const rangeEl = document.getElementById('retRange');
+        const playsEl = document.getElementById('retPlays');
+        const sortEl  = document.getElementById('retSort');
+        const limitEl = document.getElementById('retLimit');
+        const countEl = document.getElementById('retCount');
+        function apply(){
+          const rg = rangeEl.value, minP = parseInt(playsEl.value, 10), sort = sortEl.value;
+          const limit = parseInt(limitEl.value, 10);
+          let lo = 0, hi = 100;
+          if (rg !== 'all') { const m = rg.split('-'); lo = +m[0]; hi = +m[1]; }
+          let matched = rows.filter(r => {
+            const a = parseFloat(r.dataset.avg), p = parseInt(r.dataset.plays, 10);
+            const inRange = rg === 'all' ? true : (a >= lo && (hi === 100 ? a <= 100 : a < hi));
+            return inRange && p >= minP;
+          });
+          matched.sort((x, y) => {
+            const ax = parseFloat(x.dataset.avg), ay = parseFloat(y.dataset.avg);
+            const px = parseInt(x.dataset.plays, 10), py = parseInt(y.dataset.plays, 10);
+            if (sort === 'avg_desc') return ay - ax;
+            if (sort === 'avg_asc')  return ax - ay;
+            return py - px;
+          });
+          const shown = matched.slice(0, limit);
+          rows.forEach(r => r.style.display = 'none');
+          shown.forEach((r, i) => { r.style.display = ''; r.querySelector('.ret-idx').textContent = i + 1; body.appendChild(r); });
+          if (empty) { empty.style.display = matched.length ? 'none' : ''; body.appendChild(empty); }
+          countEl.textContent = 'showing ' + shown.length + ' of ' + matched.length;
+        }
+        [rangeEl, playsEl, sortEl, limitEl].forEach(el => el.addEventListener('change', apply));
+        apply();
+      })();
+    </script>
+
+    <!-- Listening history reach + repeats -->
+    <section class="panel">
+      <div class="panel-header"><div>
+        <h2 class="panel-title">Listening History</h2>
+        <p class="panel-subtitle">Per-user song tracking: reach and repeat behaviour</p>
+      </div></div>
+      <div style="display:flex; gap:32px; margin-bottom:16px; flex-wrap:wrap;">
+        <div>
+          <div style="font-size:22px; font-weight:700;">{{ lh_total }}</div>
+          <div style="font-size:12px; color:var(--text-muted);">Tracked entries</div>
+        </div>
+        <div>
+          <div style="font-size:22px; font-weight:700;">{{ lh_distinct_songs }}</div>
+          <div style="font-size:12px; color:var(--text-muted);">Distinct songs reached</div>
+        </div>
+        <div>
+          <div style="font-size:22px; font-weight:700;">{{ lh_hidden }}</div>
+          <div style="font-size:12px; color:var(--text-muted);">Hidden by users</div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <div style="font-size:12px; color:var(--text-muted); margin-bottom:6px; font-weight:600; text-transform:uppercase; letter-spacing:.06em;">Repeat-listen distribution</div>
+          <table>
+            <thead><tr><th>Play count</th><th>Songs</th></tr></thead>
+            <tbody>
+              {% set max_rb = repeat_buckets | map(attribute='count') | max %}
+              {% for b in repeat_buckets %}
+              <tr>
+                <td>{{ b.label }}</td>
+                <td><div class="bar-cell"><span class="num">{{ b.count }}</span>
+                  <div class="bar-track"><div class="bar-fill" style="width:{{ (b.count / max_rb * 100)|int if max_rb else 0 }}%"></div></div></div></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <div style="font-size:12px; color:var(--text-muted); margin-bottom:6px; font-weight:600; text-transform:uppercase; letter-spacing:.06em;">Most repeated songs</div>
+          <table>
+            <thead><tr><th>#</th><th>Title</th><th>Plays</th></tr></thead>
+            <tbody>
+              {% for song, pc in top_repeat_songs %}
+              <tr>
+                <td style="color:var(--text-muted);">{{ loop.index }}</td>
+                <td>{{ song.title }}</td>
+                <td style="font-weight:600;">{{ pc }}</td>
+              </tr>
+              {% else %}
+              <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No listening history yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header"><div>
+        <h2 class="panel-title">Top Genres by Listen Time</h2>
+        <p class="panel-subtitle">All genres, ranked by total listen time of their songs</p>
+      </div></div>
+      <table>
+        <thead><tr><th>#</th><th>Genre</th><th>Listen time</th></tr></thead>
+        <tbody>
+          {% set max_hg = (top_genres_listen[0][1] if top_genres_listen else 1) or 1 %}
+          {% for genre_name, ms in top_genres_listen %}
+          <tr>
+            <td style="color:var(--text-muted);">{{ loop.index }}</td>
+            <td>{{ genre_name }}</td>
+            <td><div class="bar-cell"><span class="num">{{ ((ms/3600000)|round(1) ~ 'h') if ms >= 3600000 else ((ms/60000)|round(1) ~ 'm') }}</span>
+              <div class="bar-track"><div class="bar-fill" style="width:{{ (ms / max_hg * 100)|int }}%"></div></div></div></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No data yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </section>
+
+  <!-- ============ ENGAGEMENT ============ -->
+  <section class="atab-panel" data-tab="engagement">
+    <div class="grid-2">
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Top 10 Added to Playlists</h2>
+          <p class="panel-subtitle">Songs most frequently saved to playlists</p>
+        </div></div>
+        <table>
+          <thead><tr><th>#</th><th>Title</th><th>Artist</th><th>Adds</th></tr></thead>
+          <tbody>
+            {% for song, added in top_playlist_songs %}
+            <tr>
+              <td style="color:var(--text-muted);">{{ loop.index }}</td>
+              <td>{{ song.title }}</td>
+              <td style="color:var(--text-muted);">{{ song.artist }}</td>
+              <td style="font-weight:600;">{{ added }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" style="color:var(--text-muted);padding:12px 4px;">No playlist data yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Artist Follow Activity</h2>
+          <p class="panel-subtitle">Top artists by follow events (all time)</p>
+        </div></div>
+        <table>
+          <thead><tr><th>#</th><th>Artist</th><th>Follows</th><th>Unfollows</th><th>Net</th></tr></thead>
+          <tbody>
+            {% for artist_name, follows, unfollows in artist_follow_stats %}
+            {% set net = follows - unfollows %}
+            <tr>
+              <td style="color:var(--text-muted);">{{ loop.index }}</td>
+              <td>{{ artist_name }}</td>
+              <td style="color:#a3e635;">{{ follows }}</td>
+              <td style="color:var(--text-muted);">{{ unfollows }}</td>
+              <td style="font-weight:600;">{{ '+' if net > 0 else '' }}{{ net }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" style="color:var(--text-muted);padding:12px 4px;">No follow events yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <div class="grid-2">
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Downloads by Type</h2>
+          <p class="panel-subtitle">How users are downloading content</p>
+        </div></div>
+        <table>
+          <thead><tr><th>Type</th><th>Count</th></tr></thead>
+          <tbody>
+            {% set max_dl = downloads_by_type[0][1] if downloads_by_type else 1 %}
+            {% for dl_type, count in downloads_by_type %}
+            <tr>
+              <td>{{ dl_type }}</td>
+              <td><div class="bar-cell"><span class="num">{{ count }}</span>
+                <div class="bar-track"><div class="bar-fill" style="width:{{ (count / max_dl * 100)|int }}%"></div></div></div></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="2" style="color:var(--text-muted);padding:12px 4px;">No downloads yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Top Downloaded Songs</h2>
+          <p class="panel-subtitle">Most individually downloaded songs</p>
+        </div></div>
+        <table>
+          <thead><tr><th>#</th><th>Title</th><th>Artist</th><th>Downloads</th></tr></thead>
+          <tbody>
+            {% for song, downloads in top_downloaded_songs %}
+            <tr>
+              <td style="color:var(--text-muted);">{{ loop.index }}</td>
+              <td>{{ song.title }}</td>
+              <td style="color:var(--text-muted);">{{ song.artist }}</td>
+              <td style="font-weight:600;">{{ downloads }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" style="color:var(--text-muted);padding:12px 4px;">No song downloads yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <div class="grid-2">
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Most Liked Songs</h2>
+          <p class="panel-subtitle">By current likes — {{ total_likes_now }} active, {{ like_events }} likes / {{ unlike_events }} unlikes all-time</p>
+        </div></div>
+        <table>
+          <thead><tr><th>#</th><th>Title</th><th>Artist</th><th>Likes</th></tr></thead>
+          <tbody>
+            {% for song, likes in most_liked_songs %}
+            <tr>
+              <td style="color:var(--text-muted);">{{ loop.index }}</td>
+              <td>{{ song.title }}</td>
+              <td style="color:var(--text-muted);">{{ song.artist }}</td>
+              <td style="font-weight:600;">{{ likes }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" style="color:var(--text-muted);padding:12px 4px;">No likes yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Playlist Churn</h2>
+          <p class="panel-subtitle">Add vs remove events — {{ pl_removal_rate|round(0)|int }}% of saves get removed</p>
+        </div></div>
+        <div style="display:flex; gap:32px; margin-bottom:16px; flex-wrap:wrap;">
+          <div>
+            <div style="font-size:22px; font-weight:700; color:#a3e635;">{{ pl_add }}</div>
+            <div style="font-size:12px; color:var(--text-muted);">Adds</div>
+          </div>
+          <div>
+            <div style="font-size:22px; font-weight:700; color:#f87171;">{{ pl_remove }}</div>
+            <div style="font-size:12px; color:var(--text-muted);">Removes</div>
+          </div>
+          <div>
+            <div style="font-size:22px; font-weight:700;">{{ pl_removal_rate|round(0)|int }}%</div>
+            <div style="font-size:12px; color:var(--text-muted);">Removal rate</div>
+          </div>
+        </div>
+        <div style="font-size:12px; color:var(--text-muted); margin-bottom:6px; font-weight:600; text-transform:uppercase; letter-spacing:.06em;">Add source</div>
+        <table>
+          <thead><tr><th>Source</th><th>Adds</th></tr></thead>
+          <tbody>
+            {% set max_pas = pl_add_sources[0][1] if pl_add_sources else 1 %}
+            {% for source, count in pl_add_sources %}
+            <tr>
+              <td>{{ source or 'unknown' }}</td>
+              <td><div class="bar-cell"><span class="num">{{ count }}</span>
+                <div class="bar-track"><div class="bar-fill" style="width:{{ (count / max_pas * 100)|int }}%"></div></div></div></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="2" style="color:var(--text-muted);padding:12px 4px;">No add events yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="panel-header"><div>
+        <h2 class="panel-title">Most Removed from Playlists</h2>
+        <p class="panel-subtitle">Songs users add then change their mind about</p>
+      </div></div>
+      <table>
+        <thead><tr><th>#</th><th>Title</th><th>Artist</th><th>Removes</th></tr></thead>
+        <tbody>
+          {% for song, removes in most_removed_songs %}
+          <tr>
+            <td style="color:var(--text-muted);">{{ loop.index }}</td>
+            <td>{{ song.title }}</td>
+            <td style="color:var(--text-muted);">{{ song.artist }}</td>
+            <td style="font-weight:600;">{{ removes }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="color:var(--text-muted);padding:12px 4px;">No remove events yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </section>
+
+  <!-- ============ RECOMMENDATIONS ============ -->
+  <section class="atab-panel" data-tab="recs">
+    <section class="panel">
+      <div class="panel-header"><div>
+        <h2 class="panel-title">Daily Recommendations</h2>
+        <p class="panel-subtitle">SVD collaborative filtering + content fallback — snapshots accumulate one set per user per day</p>
+      </div></div>
+      <div style="display:flex; gap:32px; margin-bottom:16px; flex-wrap:wrap;">
+        <div>
+          <div style="font-size:22px; font-weight:700;">{{ rec_total }}</div>
+          <div style="font-size:12px; color:var(--text-muted);">Recs stored</div>
+        </div>
+        <div>
+          <div style="font-size:22px; font-weight:700;">{{ rec_days }}</div>
+          <div style="font-size:12px; color:var(--text-muted);">Days covered</div>
+        </div>
+        <div>
+          <div style="font-size:22px; font-weight:700;">{{ rec_users }}</div>
+          <div style="font-size:12px; color:var(--text-muted);">Users covered</div>
+        </div>
+      </div>
+      {% if rec_total %}
+      <div style="font-size:12px; color:var(--text-muted); margin-bottom:6px; font-weight:600; text-transform:uppercase; letter-spacing:.06em;">Source split</div>
+      <table>
+        <thead><tr><th>Source</th><th>Recs</th></tr></thead>
+        <tbody>
+          {% set max_src = [rec_svd, rec_content] | max %}
+          <tr>
+            <td>SVD (collaborative)</td>
+            <td><div class="bar-cell"><span class="num">{{ rec_svd }}</span>
+              <div class="bar-track"><div class="bar-fill" style="width:{{ (rec_svd / max_src * 100)|int if max_src else 0 }}%"></div></div></div></td>
+          </tr>
+          <tr>
+            <td>Content fallback</td>
+            <td><div class="bar-cell"><span class="num">{{ rec_content }}</span>
+              <div class="bar-track"><div class="bar-fill" style="width:{{ (rec_content / max_src * 100)|int if max_src else 0 }}%"></div></div></div></td>
+          </tr>
+        </tbody>
+      </table>
+      {% else %}
+      <p style="color:var(--text-muted); font-size:13px;">No recommendation snapshots stored yet — they accumulate as users visit Home each day.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-header"><div>
+        <h2 class="panel-title">Recommendation → Play Conversion</h2>
+        <p class="panel-subtitle">Share of recommended songs the user actually played on/after the day it was suggested</p>
+      </div></div>
+      <div style="display:flex; gap:32px; margin-bottom:16px; flex-wrap:wrap;">
+        <div>
+          <div style="font-size:22px; font-weight:700;">{{ rec_conv_rate|round(1) }}%</div>
+          <div style="font-size:12px; color:var(--text-muted);">Overall ({{ rec_converted }}/{{ rec_total }})</div>
+        </div>
+        <div>
+          <div style="font-size:22px; font-weight:700; color:#a3e635;">{{ rec_svd_conv_rate|round(1) }}%</div>
+          <div style="font-size:12px; color:var(--text-muted);">SVD ({{ rec_svd_conv }}/{{ rec_svd }})</div>
+        </div>
+        <div>
+          <div style="font-size:22px; font-weight:700;">{{ rec_content_conv_rate|round(1) }}%</div>
+          <div style="font-size:12px; color:var(--text-muted);">Content ({{ rec_content_conv }}/{{ rec_content }})</div>
+        </div>
+      </div>
+      <p style="color:var(--text-muted); font-size:12px; margin:0;">Conversion is low until snapshots build history — this metric becomes meaningful after several days of data, and lets you compare whether the SVD or the content fallback actually earns plays.</p>
+    </section>
+  </section>
+
+  <!-- ============ BOT ============ -->
+  <section class="atab-panel" data-tab="bot">
+    <section class="panel">
+      <div class="panel-header"><div>
+        <h2 class="panel-title">Bot Analytics</h2>
+        <p class="panel-subtitle">AI assistant usage and play conversion</p>
+      </div></div>
+      <div style="display:flex; gap:32px; margin-bottom:16px; flex-wrap:wrap;">
+        <div>
+          <div style="font-size:22px; font-weight:700;">{{ total_bot_chats }}</div>
+          <div style="font-size:12px; color:var(--text-muted);">Total chats</div>
+        </div>
+        <div>
+          <div style="font-size:22px; font-weight:700;">{{ bot_with_plays }}</div>
+          <div style="font-size:12px; color:var(--text-muted);">Chats that played songs</div>
+        </div>
+        <div>
+          <div style="font-size:22px; font-weight:700;">
+            {% if total_bot_chats > 0 %}{{ ((bot_with_plays / total_bot_chats) * 100)|int }}%{% else %}—{% endif %}
+          </div>
+          <div style="font-size:12px; color:var(--text-muted);">Play conversion rate</div>
+        </div>
+      </div>
+      {% if bot_top_tools %}
+      <div style="font-size:12px; color:var(--text-muted); margin-bottom:6px; font-weight:600; text-transform:uppercase; letter-spacing:.06em;">Most used tools</div>
+      <table>
+        <thead><tr><th>Tool</th><th>Calls</th></tr></thead>
+        <tbody>
+          {% set max_tool = bot_top_tools[0][1] if bot_top_tools else 1 %}
+          {% for tool_name, calls in bot_top_tools %}
+          <tr>
+            <td>{{ tool_name }}</td>
+            <td><div class="bar-cell"><span class="num">{{ calls }}</span>
+              <div class="bar-track"><div class="bar-fill" style="width:{{ (calls / max_tool * 100)|int }}%"></div></div></div></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p style="color:var(--text-muted); font-size:13px;">No tool calls recorded yet.</p>
+      {% endif %}
+    </section>
+  </section>
+
+  <!-- ============ USERS ============ -->
+  <section class="atab-panel" data-tab="users">
+    <section class="panel">
+      <div class="panel-header"><div>
+        <h2 class="panel-title">New Registrations</h2>
+        <p class="panel-subtitle">Sign-ups over the last 7 days</p>
+      </div></div>
+      <div style="display:flex; align-items:flex-end; gap:8px; height:80px; padding:4px 0;">
+        {% set max_reg = reg_days | map(attribute='count') | max %}
+        {% for day in reg_days %}
+        <div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:4px;">
+          <span style="font-size:10px; color:var(--text-muted);">{{ day.count }}</span>
+          <div style="width:100%; border-radius:3px 3px 0 0; height:{{ ((day.count / (max_reg if max_reg > 0 else 1)) * 52)|int + 4 }}px; background:{% if day.count > 0 %}rgba(255,255,255,.75){% else %}rgba(255,255,255,.07){% endif %};"></div>
+          <span style="font-size:9px; color:var(--text-muted);">{{ day.label }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Power Users</h2>
+          <p class="panel-subtitle">Top 5 users by total listen time</p>
+        </div></div>
+        <table>
+          <thead><tr><th>#</th><th>User</th><th>Listen time</th></tr></thead>
+          <tbody>
+            {% for u, ms in power_users %}
+            <tr>
+              <td style="color:var(--text-muted);">{{ loop.index }}</td>
+              <td>
+                <div style="font-weight:500; font-size:12px;">{{ u.display_name or u.email }}</div>
+                <div style="font-size:11px;color:var(--text-muted);">{{ u.email }}</div>
+              </td>
+              <td style="font-weight:600;">{{ ((ms or 0) / 3600000) | round(1) }}h</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No play data yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Most Playlists</h2>
+          <p class="panel-subtitle">Top 5 users by playlist count</p>
+        </div></div>
+        <table>
+          <thead><tr><th>#</th><th>User</th><th>Playlists</th></tr></thead>
+          <tbody>
+            {% for u, playlists in top_playlist_users %}
+            <tr>
+              <td style="color:var(--text-muted);">{{ loop.index }}</td>
+              <td>
+                <div style="font-weight:500; font-size:12px;">{{ u.display_name or u.email }}</div>
+                <div style="font-size:11px;color:var(--text-muted);">{{ u.email }}</div>
+              </td>
+              <td style="font-weight:600;">{{ playlists }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No playlist data.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header"><div>
+          <h2 class="panel-title">Top MusicAI Users</h2>
+          <p class="panel-subtitle">Top 5 users by bot interaction count</p>
+        </div></div>
+        <table>
+          <thead><tr><th>#</th><th>User</th><th>Chats</th></tr></thead>
+          <tbody>
+            {% for u, chats in top_bot_users %}
+            <tr>
+              <td style="color:var(--text-muted);">{{ loop.index }}</td>
+              <td>
+                <div style="font-weight:500; font-size:12px;">{{ u.display_name or u.email }}</div>
+                <div style="font-size:11px;color:var(--text-muted);">{{ u.email }}</div>
+              </td>
+              <td style="font-weight:600;">{{ chats }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" style="color:var(--text-muted);padding:12px 4px;">No bot interactions yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.lucide) lucide.createIcons();
+    const btns   = Array.from(document.querySelectorAll('.atab-btn'));
+    const panels = Array.from(document.querySelectorAll('.atab-panel'));
+    const scroll = document.querySelector('.adm-content');
+    if (!btns.length) return;
+
+    function show(tab, fromClick) {
+      btns.forEach(b => b.classList.toggle('is-active', b.dataset.tab === tab));
+      panels.forEach(p => p.classList.toggle('is-active', p.dataset.tab === tab));
+      try { localStorage.setItem('adm_analytics_tab', tab); } catch (_) {}
+      if (fromClick && scroll) scroll.scrollTop = 0;
+    }
+
+    btns.forEach(b => b.addEventListener('click', () => show(b.dataset.tab, true)));
+
+    // initial tab: URL hash > saved > first
+    let initial = btns[0].dataset.tab;
+    try {
+      const saved = localStorage.getItem('adm_analytics_tab');
+      if (saved && btns.some(b => b.dataset.tab === saved)) initial = saved;
+    } catch (_) {}
+    const h = (location.hash || '').slice(1);
+    if (h && btns.some(b => b.dataset.tab === h)) initial = h;
+    show(initial, false);
+  });
+</script>
+{% endblock %}
+</content>
+</invoke>

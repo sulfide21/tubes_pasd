@@ -1,0 +1,125 @@
+{% extends "base_admin.html" %}
+
+{% block title %}Dashboard{% endblock %}
+{% block active_nav %}dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block page_badge %}<span class="adm-badge">Admin Home</span>{% endblock %}
+
+{% block content %}
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div class="page-title-block">
+      <h1 class="page-title">Welcome, {{ current_user.display_name or 'Admin' }}</h1>
+      <p class="page-subtitle">Manage songs, artists, users, and library health.</p>
+    </div>
+    <div class="primary-actions">
+      <a href="{{ url_for('admin_add_song') }}" class="btn-primary">+ Add Song</a>
+      <a href="{{ url_for('admin_view_all_song') }}" class="btn-secondary">View All Songs</a>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <section class="stats-grid">
+    <article class="stat-card">
+      <span class="stat-label">Total Songs</span>
+      <span class="stat-value">{{ total_songs }}</span>
+      <span class="stat-footer">{{ total_artists }} artists · {{ total_albums }} albums</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Total Plays</span>
+      <span class="stat-value">{{ total_plays }}</span>
+      <span class="stat-footer">{{ completed_plays }} completed · {{ skipped_plays }} skipped</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Users</span>
+      <span class="stat-value">{{ total_users }}</span>
+      <span class="stat-footer">{{ active_users_7d }} active in last 7 days</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Total Listen Time</span>
+      <span class="stat-value">{{ total_listen_hours }}h</span>
+      <span class="stat-footer">Across all plays</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Searches</span>
+      <span class="stat-value">{{ total_searches }}</span>
+      <span class="stat-footer">Total search queries</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Bot Chats</span>
+      <span class="stat-value">{{ total_bot_chats }}</span>
+      <span class="stat-footer">MusicAI conversations</span>
+    </article>
+  </section>
+
+  <!-- REGISTRATION CHART -->
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2 class="panel-title">New Registrations</h2>
+        <p class="panel-subtitle">User sign-ups over the last 7 days.</p>
+      </div>
+    </div>
+    <div style="display:flex; align-items:flex-end; gap:8px; height:80px; padding:4px 0;">
+      {% set max_reg = reg_days | map(attribute='count') | max %}
+      {% for day in reg_days %}
+      <div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:4px;">
+        <span style="font-size:10px; color:var(--text-muted);">{{ day.count }}</span>
+        <div style="width:100%; border-radius:3px 3px 0 0; height:{{ ((day.count / (max_reg if max_reg > 0 else 1)) * 52)|int + 4 }}px; background:{% if day.count > 0 %}rgba(255,255,255,.75){% else %}rgba(255,255,255,.07){% endif %};"></div>
+        <span style="font-size:9px; color:var(--text-muted);">{{ day.label }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- RECENTLY ADDED -->
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2 class="panel-title">Recently Added Songs</h2>
+        <p class="panel-subtitle">Last songs added to the library.</p>
+      </div>
+      <a href="{{ url_for('admin_view_all_song') }}" class="panel-link">View all</a>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:5%;">#</th>
+          <th style="width:34%;">Title</th>
+          <th style="width:20%;">Artist</th>
+          <th style="width:16%;">Album</th>
+          <th style="width:10%;">Year</th>
+          <th style="width:15%;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for song in recent_songs %}
+        <tr>
+          <td style="color:var(--text-muted);">{{ loop.index }}</td>
+          <td>{{ song.title }}</td>
+          <td style="color:var(--text-muted);">{{ song.artist }}</td>
+          <td>
+            {% if song.album %}<span class="tag">{{ song.album }}</span>
+            {% else %}<span class="tag">Single</span>{% endif %}
+          </td>
+          <td style="color:var(--text-muted);">{{ song.year or '—' }}</td>
+          <td>
+            <div class="cell-actions">
+              <a href="{{ url_for('admin_edit_song', song_id=song.id) }}" class="btn-small">Edit</a>
+              <form method="POST" action="{{ url_for('admin_delete_song', song_id=song.id) }}"
+                    style="display:inline;"
+                    onsubmit="return confirm('Delete this song?');">
+                <button type="submit" class="btn-small btn-small--danger">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" style="color:var(--text-muted); padding:16px 10px;">No songs in database yet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}

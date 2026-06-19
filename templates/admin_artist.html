@@ -1,0 +1,470 @@
+{% extends "base_admin.html" %}
+
+{% block title %}Artists{% endblock %}
+{% block active_nav %}artists{% endblock %}
+{% block page_title %}Artists{% endblock %}
+{% block page_badge %}<span class="adm-badge">Library</span>{% endblock %}
+
+{% block styles %}
+<style>
+  .content-inner {
+    max-width: 1200px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .artist-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #1f1f1f;
+    display: block;
+  }
+  .avatar-placeholder {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #222;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+  }
+  .avatar-placeholder svg { width: 16px; height: 16px; }
+  .bio-snippet { color: var(--text-muted); font-size: 11px; }
+
+  /* filter bar + table — same language as the Songs page */
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .filter-input {
+    flex: 1;
+    min-width: 200px;
+    background: #0b0b0b;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    padding: 7px 12px;
+    font-size: 12px;
+    color: var(--text-main);
+    outline: none;
+    font-family: inherit;
+  }
+  .filter-input:focus { border-color: rgba(255,255,255,.3); }
+
+  /* YouTube batch-fetch button + progress (mirrors the Genius lyrics UI) */
+  .yt-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; font-family: inherit; cursor: pointer;
+    border: 1px solid rgba(248,113,113,.4); color: #f87171;
+    background: rgba(248,113,113,.08); border-radius: 999px; padding: 7px 14px;
+    transition: background .12s, border-color .12s, opacity .12s;
+  }
+  .yt-btn:hover:not(:disabled) { background: rgba(248,113,113,.16); border-color: rgba(248,113,113,.7); }
+  .yt-btn:disabled { opacity: .5; cursor: default; }
+  .yt-btn--warn { border-color: rgba(251,146,60,.45); color: #fb923c; background: rgba(251,146,60,.08); }
+  .yt-btn--warn:hover:not(:disabled) { background: rgba(251,146,60,.16); border-color: rgba(251,146,60,.7); }
+
+  .yt-progress {
+    background: var(--bg-card); border: 1px solid var(--border-subtle);
+    border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .ytp-head { display: flex; align-items: center; justify-content: space-between; }
+  .ytp-label { font-size: 12px; color: var(--text-main); }
+  .ytp-cancel {
+    font-size: 11px; font-family: inherit; cursor: pointer; color: var(--text-muted);
+    background: transparent; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 3px 10px;
+  }
+  .ytp-cancel:hover { color: #f87171; border-color: rgba(248,113,113,.4); }
+  .ytp-track { height: 6px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .ytp-fill { height: 100%; width: 0; background: #f87171; border-radius: 999px; transition: width .2s; }
+  .ytp-stats { font-size: 11px; color: var(--text-muted); }
+  .ytp-stats b { color: var(--text-main); font-weight: 600; }
+  .filter-select {
+    min-width: 160px;
+    background: #0b0b0b;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    padding: 7px 10px;
+    font-size: 12px;
+    color: var(--text-main);
+    outline: none;
+    font-family: inherit;
+  }
+  .btn-small-ghost {
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-main);
+    border: 1px solid var(--border-subtle);
+    padding: 6px 12px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .table-card {
+    background: var(--bg-card);
+    border-radius: 10px;
+    border: 1px solid var(--border-subtle);
+    padding: 14px;
+    overflow-x: auto;
+  }
+  .table-card table { font-size: 12px; }
+  .pagination {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .page-btn {
+    background: transparent;
+    border: 1px solid var(--border-subtle);
+    color: var(--text-muted);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background .15s, color .15s;
+  }
+  .page-btn:hover:not(:disabled) { background: rgba(255,255,255,.06); color: var(--text-main); }
+  .page-btn.is-active { background: rgba(255,255,255,.1); color: var(--text-main); border-color: rgba(255,255,255,.3); }
+  .page-btn:disabled { opacity: .3; cursor: default; }
+  .page-info { font-size: 12px; color: var(--text-muted); margin-left: 8px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="content-inner">
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div class="page-title-block">
+      <h1 class="page-title">Artists</h1>
+      <p class="page-subtitle">Manage artist profiles: avatar, bio, and related data.</p>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <section class="stats-grid">
+    <article class="stat-card">
+      <span class="stat-label">Total Artists</span>
+      <span class="stat-value">{{ total_artists }}</span>
+      <span class="stat-footer">Registered in library.</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">With Avatar</span>
+      <span class="stat-value {% if artists_with_avatar == total_artists %}stat-value--ok{% elif artists_with_avatar == 0 %}stat-value--warn{% endif %}">
+        {{ artists_with_avatar }}
+      </span>
+      <span class="stat-footer">Have a profile photo.</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">No Avatar</span>
+      <span class="stat-value {% if (total_artists - artists_with_avatar) == 0 %}stat-value--ok{% else %}stat-value--warn{% endif %}">
+        {{ total_artists - artists_with_avatar }}
+      </span>
+      <span class="stat-footer">Missing profile photo.</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">With Bio</span>
+      <span class="stat-value {% if artists_with_bio == total_artists %}stat-value--ok{% elif artists_with_bio == 0 %}stat-value--warn{% endif %}">
+        {{ artists_with_bio }}
+      </span>
+      <span class="stat-footer">Have a description.</span>
+    </article>
+  </section>
+
+  <!-- FILTER BAR -->
+  <div class="filter-bar">
+    <input id="artistSearch" class="filter-input" placeholder="Search artist name…" autocomplete="off">
+    <select id="artistSort" class="filter-select">
+      <option value="name_asc">Sort: Name (A–Z)</option>
+      <option value="name_desc">Sort: Name (Z–A)</option>
+      <option value="songs_desc">Sort: Songs (Most)</option>
+      <option value="songs_asc">Sort: Songs (Fewest)</option>
+    </select>
+    <button id="btnResetArtist" type="button" class="btn-small-ghost">Reset</button>
+    <button id="fetchYtBtn" type="button" class="yt-btn">▶ Fetch missing from YouTube</button>
+    <button id="refetchYtBtn" type="button" class="yt-btn yt-btn--warn"
+            data-ids="{{ all_artist_ids | tojson }}">♻ Re-fetch all</button>
+  </div>
+
+  <!-- batch YouTube-fetch progress (hidden until a button is pressed) -->
+  <div id="ytProgress" class="yt-progress" style="display:none;">
+    <div class="ytp-head">
+      <span id="ytpLabel" class="ytp-label">Fetching artist profiles from YouTube…</span>
+      <button type="button" id="ytpCancel" class="ytp-cancel">Stop</button>
+    </div>
+    <div class="ytp-track"><div id="ytpFill" class="ytp-fill"></div></div>
+    <div id="ytpStats" class="ytp-stats"></div>
+  </div>
+
+  <!-- MAIN TABLE -->
+  <section class="table-card">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:44px;"></th>
+          <th style="width:30%;">Artist</th>
+          <th style="width:70px;">Songs</th>
+          <th>Bio</th>
+          <th style="width:80px;">Action</th>
+        </tr>
+      </thead>
+      <tbody id="artistTbody">
+        {% for a in artists %}
+        {% set sc = song_count_map.get(a.name, 0) %}
+        <tr class="artist-row" data-name="{{ a.name|lower }}" data-songs="{{ sc }}"
+            data-artist-id="{{ a.id }}" data-has-avatar="{{ '1' if a.avatar_url else '0' }}">
+          <td>
+            {% if a.avatar_url %}
+              {% set src = a.avatar_url if (a.avatar_url.startswith('http') or a.avatar_url.startswith('data:')) else url_for('static', filename=a.avatar_url) %}
+              <img class="artist-avatar" src="{{ src }}" alt="{{ a.name }}"
+                   onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<div class=&quot;avatar-placeholder&quot;><i data-lucide=&quot;user&quot;></i></div>');if(window.lucide)lucide.createIcons();">
+            {% else %}
+              <div class="avatar-placeholder"><i data-lucide="user"></i></div>
+            {% endif %}
+          </td>
+          <td style="font-weight:600;">{{ a.name }}</td>
+          <td>
+            {% if sc > 0 %}<span>{{ sc }}</span>{% else %}<span class="tag">—</span>{% endif %}
+          </td>
+          <td>
+            {% if a.bio %}
+              <span class="bio-snippet" title="{{ a.bio }}">{{ a.bio | truncate(100, true, '…') }}</span>
+            {% else %}
+              <span class="tag">No bio</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="cell-actions">
+              <a href="{{ url_for('admin_edit_artist_by_id', artist_id=a.id) }}" class="btn-small">Edit</a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr id="emptyRow">
+          <td colspan="5" style="text-align:center; padding:20px; color:var(--text-muted);">
+            No artists in the library yet.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div id="artistPagination" class="pagination"></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function mergeSort(arr, compare) {
+    if (arr.length <= 1) return arr.slice();
+    const mid = Math.floor(arr.length / 2);
+    const left = mergeSort(arr.slice(0, mid), compare);
+    const right = mergeSort(arr.slice(mid), compare);
+    let i = 0, j = 0;
+    const out = [];
+    while (i < left.length && j < right.length) {
+      if (compare(left[i], right[j]) <= 0) out.push(left[i++]);
+      else out.push(right[j++]);
+    }
+    while (i < left.length) out.push(left[i++]);
+    while (j < right.length) out.push(right[j++]);
+    return out;
+  }
+
+  const PAGE_SIZE = 15;
+  let currentPage = 1;
+  let filteredRows = [];
+  let artistRows = [];
+
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.lucide) lucide.createIcons();
+
+    const input        = document.getElementById('artistSearch');
+    const sortEl       = document.getElementById('artistSort');
+    const resetBtn     = document.getElementById('btnResetArtist');
+    const tbody        = document.getElementById('artistTbody');
+    const paginationEl = document.getElementById('artistPagination');
+    if (!tbody) return;
+
+    artistRows = Array.from(tbody.querySelectorAll('tr.artist-row'));
+
+    let noResultsRow = document.getElementById('noResultsRow');
+    if (!noResultsRow) {
+      noResultsRow = document.createElement('tr');
+      noResultsRow.id = 'noResultsRow';
+      noResultsRow.style.display = 'none';
+      noResultsRow.innerHTML = '<td colspan="5" style="text-align:center;padding:20px;color:var(--text-muted);">No results found.</td>';
+      tbody.appendChild(noResultsRow);
+    }
+
+    const norm = s => String(s || '').toLowerCase().trim();
+
+    function applyFilter() {
+      const q = norm(input?.value);
+      filteredRows = artistRows.filter(row => !q || (row.dataset.name || '').includes(q));
+      renderPage(1);
+    }
+
+    function renderPage(page) {
+      currentPage = page;
+      const start = (page - 1) * PAGE_SIZE;
+      const end   = start + PAGE_SIZE;
+      artistRows.forEach(r => r.style.display = 'none');
+      filteredRows.slice(start, end).forEach(r => r.style.display = '');
+      noResultsRow.style.display = filteredRows.length === 0 ? '' : 'none';
+      renderPagination();
+    }
+
+    function renderPagination() {
+      if (!paginationEl) return;
+      const total = Math.ceil(filteredRows.length / PAGE_SIZE);
+      if (total <= 1) { paginationEl.innerHTML = ''; return; }
+
+      const winStart = Math.max(1, currentPage - 2);
+      const winEnd   = Math.min(total, winStart + 4);
+      let html = '';
+      html += `<button class="page-btn" ${currentPage===1?'disabled':''} data-page="${currentPage-1}">&larr;</button>`;
+      for (let i = winStart; i <= winEnd; i++) {
+        html += `<button class="page-btn${i===currentPage?' is-active':''}" data-page="${i}">${i}</button>`;
+      }
+      html += `<button class="page-btn" ${currentPage===total?'disabled':''} data-page="${currentPage+1}">&rarr;</button>`;
+      const showStart = (currentPage - 1) * PAGE_SIZE + 1;
+      const showEnd   = Math.min(currentPage * PAGE_SIZE, filteredRows.length);
+      html += `<span class="page-info">${showStart}–${showEnd} of ${filteredRows.length}</span>`;
+      paginationEl.innerHTML = html;
+      paginationEl.querySelectorAll('.page-btn[data-page]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = parseInt(btn.dataset.page);
+          if (p >= 1 && p <= total) renderPage(p);
+        });
+      });
+    }
+
+    function applySort() {
+      const mode = sortEl.value;
+      artistRows = mergeSort(artistRows, (a, b) => {
+        const aName = a.dataset.name || '', bName = b.dataset.name || '';
+        const aSongs = parseInt(a.dataset.songs || '0', 10);
+        const bSongs = parseInt(b.dataset.songs || '0', 10);
+        if (mode === 'name_asc')   return aName.localeCompare(bName);
+        if (mode === 'name_desc')  return bName.localeCompare(aName);
+        if (mode === 'songs_desc') return bSongs - aSongs;
+        if (mode === 'songs_asc')  return aSongs - bSongs;
+        return 0;
+      });
+      artistRows.forEach(r => tbody.appendChild(r));
+      tbody.appendChild(noResultsRow);
+      applyFilter();
+    }
+
+    input?.addEventListener('input', applyFilter);
+    sortEl?.addEventListener('change', applySort);
+    resetBtn?.addEventListener('click', () => {
+      if (input) input.value = '';
+      if (sortEl) sortEl.value = 'name_asc';
+      applySort();
+      input?.focus();
+    });
+
+    // ---- batch "fetch artist profiles from YouTube" ----
+    // One artist at a time from the browser: each lookup is a couple of yt-dlp
+    // network calls, so this gives live progress and survives partial failures.
+    const fetchBtn   = document.getElementById('fetchYtBtn');
+    const refetchBtn = document.getElementById('refetchYtBtn');
+    const progress   = document.getElementById('ytProgress');
+    if (progress && (fetchBtn || refetchBtn)) {
+      const fill   = document.getElementById('ytpFill');
+      const stats  = document.getElementById('ytpStats');
+      const label  = document.getElementById('ytpLabel');
+      const cancel = document.getElementById('ytpCancel');
+      let cancelled = false, running = false;
+
+      // artists with no avatar (for "fetch missing")
+      const missingIds = artistRows
+        .filter(r => r.dataset.hasAvatar === '0')
+        .map(r => r.dataset.artistId);
+      // every artist id (for "re-fetch all")
+      let allIds = [];
+      try { allIds = JSON.parse(refetchBtn?.dataset.ids || '[]').map(String); } catch (e) {}
+
+      function renderStats(done, total, c) {
+        fill.style.width = (total ? Math.round(done / total * 100) : 0) + '%';
+        stats.innerHTML =
+          `<b>${done}</b> / ${total} processed · ` +
+          `<b>${c.filled}</b> filled · <b>${c.replaced}</b> updated · ${c.skipped} skipped · ` +
+          `${c.notfound} not found · ${c.error} errors`;
+      }
+
+      cancel?.addEventListener('click', () => {
+        if (cancel.dataset.mode === 'reload') { location.reload(); return; }
+        cancelled = true;
+        label.textContent = 'Stopping after current artist…';
+      });
+
+      async function runBatch(ids, { force, label: lbl, confirmMsg }) {
+        if (running) return;
+        if (!ids.length) { alert('No artists to process.'); return; }
+        if (!confirm(confirmMsg)) return;
+
+        running = true; cancelled = false;
+        if (fetchBtn)   fetchBtn.disabled   = true;
+        if (refetchBtn) refetchBtn.disabled = true;
+        progress.style.display = 'flex';
+        label.textContent = lbl;
+        cancel.textContent = 'Stop'; cancel.dataset.mode = '';
+
+        const counts = { filled: 0, replaced: 0, skipped: 0, notfound: 0, error: 0 };
+        const total = ids.length; let done = 0;
+        renderStats(0, total, counts);
+
+        for (const id of ids) {
+          if (cancelled) break;
+          try {
+            const url = `/admin/artists/${id}/fetch-youtube` + (force ? '?force=1' : '');
+            const res = await fetch(url, { method: 'POST' });
+            const data = await res.json();
+            if (data.status === 'filled')                   counts.filled++;
+            else if (data.status === 'replaced')            counts.replaced++;
+            else if (data.status === 'skipped' ||
+                     data.status === 'no_change')           counts.skipped++;
+            else if (data.status === 'not_found_on_youtube') counts.notfound++;
+            else                                            counts.error++;
+          } catch (e) { counts.error++; }
+          done++;
+          renderStats(done, total, counts);
+        }
+
+        const changed = counts.filled + counts.replaced;
+        label.textContent = (cancelled ? 'Stopped. ' : 'Done. ') + `${changed} artist(s) updated.`;
+        cancel.textContent = 'Reload'; cancel.dataset.mode = 'reload';
+        running = false;
+        if (changed > 0) setTimeout(() => location.reload(), 2000);
+        else { if (fetchBtn) fetchBtn.disabled = false; if (refetchBtn) refetchBtn.disabled = false; }
+      }
+
+      fetchBtn?.addEventListener('click', () => runBatch(missingIds, {
+        force: false,
+        label: 'Fetching missing artist profiles from YouTube…',
+        confirmMsg: `Fetch avatar + bio from YouTube for ${missingIds.length} artist(s) without an avatar?\n\nRuns one at a time; may take a few minutes.`,
+      }));
+
+      refetchBtn?.addEventListener('click', () => runBatch(allIds, {
+        force: true,
+        label: 'Re-fetching all artist profiles from YouTube…',
+        confirmMsg: `RE-FETCH and overwrite avatar + bio for all ${allIds.length} artist(s) from YouTube?\n\n` +
+          `This replaces existing avatars/bios. Runs one at a time; may take several minutes.`,
+      }));
+    }
+
+    applySort();
+  });
+</script>
+{% endblock %}
+</content>
+</invoke>

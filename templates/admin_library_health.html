@@ -1,0 +1,490 @@
+{% extends "base_admin.html" %}
+
+{% block title %}Library Health{% endblock %}
+{% block active_nav %}health{% endblock %}
+{% block page_title %}Library Health{% endblock %}
+{% block page_badge %}<span class="adm-badge">Diagnostics</span>{% endblock %}
+
+{% block styles %}
+<style>
+  .content-inner {
+    max-width: 1200px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .stat-value--crit { color: #f87171; }
+
+  /* health-checks overview */
+  .checks-table td, .checks-table th { padding: 9px 10px; }
+  .check-name { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+  .check-crit-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: #f87171; flex-shrink: 0;
+  }
+  .check-crit-label { font-size: 10px; color: #f87171; text-transform: uppercase; letter-spacing: .05em; }
+  .pct-cell { width: 220px; }
+
+  /* issue badges in the flagged table */
+  .issue-list { display: flex; flex-wrap: wrap; gap: 4px; }
+  .ibadge {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid var(--border-subtle);
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .ibadge--crit {
+    border-color: rgba(248,113,113,.45);
+    color: #f87171;
+    background: rgba(248,113,113,.07);
+  }
+
+  /* filter bar (same language as Songs/Artists/Users) */
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .filter-input {
+    flex: 1; min-width: 200px;
+    background: #0b0b0b; border-radius: 8px; border: 1px solid var(--border-subtle);
+    padding: 7px 12px; font-size: 12px; color: var(--text-main); outline: none; font-family: inherit;
+  }
+  .filter-input:focus { border-color: rgba(255,255,255,.3); }
+  .crit-toggle {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 12px; color: var(--text-muted); cursor: pointer; user-select: none;
+    border: 1px solid var(--border-subtle); border-radius: 999px; padding: 6px 12px;
+  }
+  .crit-toggle input { accent-color: #f87171; cursor: pointer; }
+
+  /* per-attribute filter chips */
+  .attr-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .attr-chips__label { font-size: 11px; color: var(--text-muted); margin-right: 2px; }
+  .achip {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11px; padding: 5px 11px; border-radius: 999px;
+    border: 1px solid var(--border-subtle); background: transparent; color: var(--text-muted);
+    cursor: pointer; font-family: inherit;
+    transition: background .12s, color .12s, border-color .12s;
+  }
+  .achip:hover { color: var(--text-main); border-color: rgba(255,255,255,.3); }
+  .achip__count {
+    font-size: 10px; background: rgba(255,255,255,.08); color: var(--text-muted);
+    border-radius: 999px; padding: 0 6px; min-width: 16px; text-align: center;
+  }
+  .achip.is-active { background: #fff; color: #000; border-color: #fff; }
+  .achip.is-active .achip__count { background: rgba(0,0,0,.14); color: #000; }
+  .achip--crit.is-active { background: #f87171; border-color: #f87171; color: #000; }
+  .achip--clear { color: var(--text-muted); }
+  .achip--clear:hover { color: #f87171; border-color: rgba(248,113,113,.4); }
+  .table-card {
+    background: var(--bg-card); border-radius: 10px; border: 1px solid var(--border-subtle);
+    padding: 14px; overflow-x: auto;
+  }
+  .table-card table { font-size: 12px; }
+  .row-crit td:first-child { box-shadow: inset 2px 0 0 #f87171; }
+  .empty { font-size: 13px; color: var(--text-muted); padding: 14px 4px; }
+
+  /* Genius batch-fetch button + progress */
+  .genius-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; font-family: inherit; cursor: pointer;
+    border: 1px solid rgba(255,221,87,.4); color: #ffdd57;
+    background: rgba(255,221,87,.08); border-radius: 999px; padding: 7px 14px;
+    transition: background .12s, border-color .12s, opacity .12s;
+  }
+  .genius-btn:hover:not(:disabled) { background: rgba(255,221,87,.16); border-color: rgba(255,221,87,.7); }
+  .genius-btn:disabled { opacity: .5; cursor: default; }
+  .genius-btn--warn { border-color: rgba(251,146,60,.45); color: #fb923c; background: rgba(251,146,60,.08); }
+  .genius-btn--warn:hover:not(:disabled) { background: rgba(251,146,60,.16); border-color: rgba(251,146,60,.7); }
+
+  .lyrics-progress {
+    background: var(--bg-card); border: 1px solid var(--border-subtle);
+    border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .lp-head { display: flex; align-items: center; justify-content: space-between; }
+  .lp-label { font-size: 12px; color: var(--text-main); }
+  .lp-cancel {
+    font-size: 11px; font-family: inherit; cursor: pointer; color: var(--text-muted);
+    background: transparent; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 3px 10px;
+  }
+  .lp-cancel:hover { color: #f87171; border-color: rgba(248,113,113,.4); }
+  .lp-track { height: 6px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .lp-fill { height: 100%; width: 0; background: #ffdd57; border-radius: 999px; transition: width .2s; }
+  .lp-stats { font-size: 11px; color: var(--text-muted); }
+  .lp-stats b { color: var(--text-main); font-weight: 600; }
+
+  .pagination { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 12px; }
+  .page-btn {
+    background: transparent; border: 1px solid var(--border-subtle); color: var(--text-muted);
+    border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer; font-family: inherit;
+    transition: background .15s, color .15s;
+  }
+  .page-btn:hover:not(:disabled) { background: rgba(255,255,255,.06); color: var(--text-main); }
+  .page-btn.is-active { background: rgba(255,255,255,.1); color: var(--text-main); border-color: rgba(255,255,255,.3); }
+  .page-btn:disabled { opacity: .3; cursor: default; }
+  .page-info { font-size: 12px; color: var(--text-muted); margin-left: 8px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="content-inner">
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div class="page-title-block">
+      <h1 class="page-title">Library Health</h1>
+      <p class="page-subtitle">Data-quality diagnostics across every song attribute. Critical = breaks playback.</p>
+    </div>
+  </div>
+
+  <!-- STAT CARDS -->
+  <section class="stats-grid">
+    <article class="stat-card">
+      <span class="stat-label">Total Songs</span>
+      <span class="stat-value">{{ total_songs }}</span>
+      <span class="stat-footer">In the database</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Clean</span>
+      <span class="stat-value {% if clean_count == total_songs %}stat-value--ok{% endif %}">{{ clean_count }}</span>
+      <span class="stat-footer">
+        {% if total_songs > 0 %}{{ "%.0f"|format(clean_count / total_songs * 100) }}% complete{% endif %}
+      </span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">With Issues</span>
+      <span class="stat-value {% if songs_with_issues %}stat-value--warn{% else %}stat-value--ok{% endif %}">{{ songs_with_issues }}</span>
+      <span class="stat-footer">Missing ≥ 1 attribute</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Critical</span>
+      <span class="stat-value {% if critical_count %}stat-value--crit{% else %}stat-value--ok{% endif %}">{{ critical_count }}</span>
+      <span class="stat-footer">No audio / title / artist</span>
+    </article>
+  </section>
+
+  <!-- HEALTH CHECKS OVERVIEW -->
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2 class="panel-title">Attribute Coverage</h2>
+        <p class="panel-subtitle">How many songs are missing each field</p>
+      </div>
+    </div>
+    <table class="checks-table">
+      <thead>
+        <tr><th>Field</th><th style="width:90px;">Missing</th><th class="pct-cell">Coverage</th></tr>
+      </thead>
+      <tbody>
+        {% for c in checks %}
+        {% set tone = '#4ade80' if not c.count else ('#f87171' if c.critical else '#fb923c') %}
+        <tr>
+          <td>
+            <div class="check-name">
+              {% if c.critical %}<span class="check-crit-dot"></span>{% endif %}
+              {{ c.label }}
+              {% if c.critical %}<span class="check-crit-label">critical</span>{% endif %}
+            </div>
+          </td>
+          <td class="num" style="color:{{ tone }};{% if c.count and c.critical %}font-weight:600;{% endif %}">
+            {{ c.count }}
+          </td>
+          <td class="pct-cell">
+            <div class="bar-cell">
+              <span class="num" style="min-width:38px;">{{ "%.0f"|format(100 - c.pct) }}%</span>
+              <div class="bar-track">
+                <div class="bar-fill" style="width:{{ (100 - c.pct)|int }}%; background:{{ tone }};"></div>
+              </div>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <!-- FLAGGED SONGS -->
+  <div class="filter-bar">
+    <input id="flagSearch" class="filter-input" placeholder="Search flagged songs by title or artist…" autocomplete="off">
+    <label class="crit-toggle"><input type="checkbox" id="critOnly"> Critical only</label>
+    {% if genius_enabled %}
+    <button type="button" id="fetchLyricsBtn" class="genius-btn">
+      ✨ Fetch missing lyrics
+    </button>
+    <button type="button" id="replaceLyricsBtn" class="genius-btn genius-btn--warn"
+            data-ids="{{ all_song_ids | tojson }}">
+      ♻ Replace all lyrics with Genius
+    </button>
+    {% endif %}
+  </div>
+
+  {% if genius_enabled %}
+  <!-- batch lyric-fetch progress (hidden until the button is pressed) -->
+  <div id="lyricsProgress" class="lyrics-progress" style="display:none;">
+    <div class="lp-head">
+      <span id="lpLabel" class="lp-label">Fetching lyrics from Genius…</span>
+      <button type="button" id="lpCancel" class="lp-cancel">Stop</button>
+    </div>
+    <div class="lp-track"><div id="lpFill" class="lp-fill"></div></div>
+    <div id="lpStats" class="lp-stats"></div>
+  </div>
+  {% endif %}
+
+  <!-- per-attribute filter chips: mark a field to show only songs missing it -->
+  <div class="attr-chips" id="attrChips">
+    <span class="attr-chips__label">Show only missing:</span>
+    {% for c in checks %}
+    <button type="button" class="achip {% if c.critical %}achip--crit{% endif %}" data-attr="{{ c.attr }}">
+      {{ c.label }}<span class="achip__count">{{ c.count }}</span>
+    </button>
+    {% endfor %}
+    <button type="button" id="attrClear" class="achip achip--clear" style="display:none;">✕ Clear</button>
+  </div>
+
+  <section class="table-card">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:36px;">#</th>
+          <th>Song</th>
+          <th>Missing</th>
+          <th style="width:70px;">Action</th>
+        </tr>
+      </thead>
+      <tbody id="flaggedBody">
+        {% for f in flagged %}
+        <tr class="flag-row {% if f.critical %}row-crit{% endif %}"
+            data-song-id="{{ f.song.id }}"
+            data-search="{{ (f.song.title ~ ' ' ~ (f.song.artist or ''))|lower }}"
+            data-critical="{{ '1' if f.critical else '0' }}"
+            data-issues="{{ f.issue_keys|join(' ') }}">
+          <td class="row-num" style="color:var(--text-muted);">{{ loop.index }}</td>
+          <td>
+            <div style="font-weight:500;">{{ f.song.title or '(untitled)' }}</div>
+            <div style="font-size:11px;color:var(--text-muted);">{{ f.song.artist or '—' }}</div>
+          </td>
+          <td>
+            <div class="issue-list">
+              {% for iss in f.issues %}
+              <span class="ibadge {% if iss.critical %}ibadge--crit{% endif %}">{{ iss.label }}</span>
+              {% endfor %}
+            </div>
+          </td>
+          <td>
+            <a href="{{ url_for('admin_edit_song', song_id=f.song.id) }}" class="btn-small">Edit</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr id="emptyRow"><td colspan="4" class="empty" style="text-align:center;">🎉 Every song has complete data. Nothing to fix.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div id="flagPagination" class="pagination"></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const input        = document.getElementById('flagSearch');
+    const critEl       = document.getElementById('critOnly');
+    const tbody        = document.getElementById('flaggedBody');
+    const paginationEl = document.getElementById('flagPagination');
+    if (!tbody) return;
+
+    const PAGE_SIZE = 15;
+    let currentPage = 1;
+    let filtered = [];
+    const rows = Array.from(tbody.querySelectorAll('tr.flag-row'));
+    const activeAttrs = new Set();   // per-attribute chip filter
+
+    let noResultsRow = document.getElementById('noResultsRow');
+    if (!noResultsRow && rows.length) {
+      noResultsRow = document.createElement('tr');
+      noResultsRow.id = 'noResultsRow';
+      noResultsRow.style.display = 'none';
+      noResultsRow.innerHTML = '<td colspan="4" style="text-align:center;padding:18px;color:var(--text-muted);">No flagged songs match.</td>';
+      tbody.appendChild(noResultsRow);
+    }
+
+    function rowHasActiveAttr(r) {
+      if (activeAttrs.size === 0) return true;
+      // show the row if it's missing ANY of the selected attributes (union)
+      return (r.dataset.issues || '').split(' ').some(a => activeAttrs.has(a));
+    }
+
+    function applyFilter() {
+      const q = (input?.value || '').toLowerCase().trim();
+      const critOnly = !!critEl?.checked;
+      filtered = rows.filter(r =>
+        (!q || (r.dataset.search || '').includes(q)) &&
+        (!critOnly || r.dataset.critical === '1') &&
+        rowHasActiveAttr(r));
+      renderPage(1);
+    }
+
+    function renderPage(page) {
+      currentPage = page;
+      const start = (page - 1) * PAGE_SIZE;
+      const end   = start + PAGE_SIZE;
+      rows.forEach(r => r.style.display = 'none');
+      filtered.slice(start, end).forEach((r, i) => {
+        r.style.display = '';
+        const num = r.querySelector('.row-num');
+        if (num) num.textContent = start + i + 1;
+      });
+      if (noResultsRow) noResultsRow.style.display = (rows.length && filtered.length === 0) ? '' : 'none';
+      renderPagination();
+    }
+
+    function renderPagination() {
+      if (!paginationEl) return;
+      const total = Math.ceil(filtered.length / PAGE_SIZE);
+      if (total <= 1) { paginationEl.innerHTML = ''; return; }
+      const winStart = Math.max(1, currentPage - 2);
+      const winEnd   = Math.min(total, winStart + 4);
+      let html = `<button class="page-btn" ${currentPage===1?'disabled':''} data-page="${currentPage-1}">&larr;</button>`;
+      for (let i = winStart; i <= winEnd; i++) {
+        html += `<button class="page-btn${i===currentPage?' is-active':''}" data-page="${i}">${i}</button>`;
+      }
+      html += `<button class="page-btn" ${currentPage===total?'disabled':''} data-page="${currentPage+1}">&rarr;</button>`;
+      const showStart = (currentPage - 1) * PAGE_SIZE + 1;
+      const showEnd   = Math.min(currentPage * PAGE_SIZE, filtered.length);
+      html += `<span class="page-info">${showStart}–${showEnd} of ${filtered.length}</span>`;
+      paginationEl.innerHTML = html;
+      paginationEl.querySelectorAll('.page-btn[data-page]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = parseInt(btn.dataset.page);
+          if (p >= 1 && p <= total) renderPage(p);
+        });
+      });
+    }
+
+    // per-attribute chip toggles
+    const chipsWrap = document.getElementById('attrChips');
+    const clearBtn  = document.getElementById('attrClear');
+    chipsWrap?.querySelectorAll('.achip[data-attr]').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const a = chip.dataset.attr;
+        if (activeAttrs.has(a)) { activeAttrs.delete(a); chip.classList.remove('is-active'); }
+        else                    { activeAttrs.add(a);    chip.classList.add('is-active'); }
+        if (clearBtn) clearBtn.style.display = activeAttrs.size ? '' : 'none';
+        applyFilter();
+      });
+    });
+    clearBtn?.addEventListener('click', () => {
+      activeAttrs.clear();
+      chipsWrap.querySelectorAll('.achip.is-active').forEach(c => c.classList.remove('is-active'));
+      clearBtn.style.display = 'none';
+      applyFilter();
+    });
+
+    input?.addEventListener('input', applyFilter);
+    critEl?.addEventListener('change', applyFilter);
+    applyFilter();
+
+    // ---- batch "fetch missing lyrics from Genius" ----
+    // Driven one song at a time from the browser so we get live progress and
+    // survive partial failures (one bad lookup doesn't kill the whole run).
+    const fetchBtn   = document.getElementById('fetchLyricsBtn');
+    const replaceBtn = document.getElementById('replaceLyricsBtn');
+    const progress   = document.getElementById('lyricsProgress');
+    if (progress && (fetchBtn || replaceBtn)) {
+      const lpFill   = document.getElementById('lpFill');
+      const lpStats  = document.getElementById('lpStats');
+      const lpLabel  = document.getElementById('lpLabel');
+      const lpCancel = document.getElementById('lpCancel');
+      let cancelled = false;
+      let running = false;
+
+      // ids of rows missing lyrics (for "fetch missing")
+      const missingIds = rows
+        .filter(r => (r.dataset.issues || '').split(' ').includes('lyrics'))
+        .map(r => r.dataset.songId);
+      // every song id, incl. ones not in the flagged table (for "replace all")
+      let allIds = [];
+      try { allIds = JSON.parse(replaceBtn?.dataset.ids || '[]').map(String); } catch (e) {}
+
+      function renderStats(done, total, c) {
+        const pct = total ? Math.round(done / total * 100) : 0;
+        lpFill.style.width = pct + '%';
+        lpStats.innerHTML =
+          `<b>${done}</b> / ${total} processed · ` +
+          `<b>${c.filled}</b> filled · <b>${c.replaced}</b> replaced · ${c.skipped} skipped · ` +
+          `${c.notfound} not on Genius · ${c.error} errors`;
+      }
+
+      lpCancel?.addEventListener('click', () => {
+        if (lpCancel.dataset.mode === 'reload') { location.reload(); return; }
+        cancelled = true;
+        lpLabel.textContent = 'Stopping after current song…';
+      });
+
+      async function runBatch(ids, { force, label, confirmMsg }) {
+        if (running) return;
+        if (!ids.length) { alert('No songs to process.'); return; }
+        if (!confirm(confirmMsg)) return;
+
+        running = true;
+        cancelled = false;
+        if (fetchBtn)   fetchBtn.disabled   = true;
+        if (replaceBtn) replaceBtn.disabled = true;
+        progress.style.display = 'flex';
+        lpLabel.textContent = label;
+        lpCancel.textContent = 'Stop';
+        lpCancel.dataset.mode = '';
+
+        const counts = { filled: 0, replaced: 0, skipped: 0, notfound: 0, error: 0 };
+        const total = ids.length;
+        let done = 0;
+        renderStats(0, total, counts);
+
+        for (const id of ids) {
+          if (cancelled) break;
+          try {
+            const url = `/admin/song/${id}/fetch-lyrics` + (force ? '?force=1' : '');
+            const res = await fetch(url, { method: 'POST' });
+            const data = await res.json();
+            if (data.status === 'filled')                    counts.filled++;
+            else if (data.status === 'replaced')             counts.replaced++;
+            else if (data.status === 'skipped')              counts.skipped++;
+            else if (data.status === 'not_found_on_genius')  counts.notfound++;
+            else                                             counts.error++;
+          } catch (e) {
+            counts.error++;
+          }
+          done++;
+          renderStats(done, total, counts);
+        }
+
+        const changed = counts.filled + counts.replaced;
+        lpLabel.textContent = (cancelled ? 'Stopped. ' : 'Done. ') + `${changed} song(s) updated.`;
+        lpCancel.textContent = 'Reload';
+        lpCancel.dataset.mode = 'reload';
+        running = false;
+        // auto-refresh so the table + coverage counts reflect the new lyrics
+        if (changed > 0) setTimeout(() => location.reload(), 2000);
+        else { if (fetchBtn) fetchBtn.disabled = false; if (replaceBtn) replaceBtn.disabled = false; }
+      }
+
+      fetchBtn?.addEventListener('click', () => runBatch(missingIds, {
+        force: false,
+        label: 'Fetching missing lyrics from Genius…',
+        confirmMsg: `Fetch lyrics from Genius for ${missingIds.length} song(s) that are missing them?\n\nRuns one at a time; may take a couple of minutes.`,
+      }));
+
+      replaceBtn?.addEventListener('click', () => runBatch(allIds, {
+        force: true,
+        label: 'Replacing all lyrics from Genius…',
+        confirmMsg: `RE-FETCH AND REPLACE lyrics for all ${allIds.length} song(s) from Genius?\n\n` +
+          `This OVERWRITES existing lyrics, including any you entered by hand. ` +
+          `Songs Genius cannot find keep their current lyrics.\n\n` +
+          `Runs one at a time; may take several minutes.`,
+      }));
+    }
+  });
+</script>
+{% endblock %}
+</content>
+</invoke>

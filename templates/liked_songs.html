@@ -1,0 +1,291 @@
+{% extends "base_shell.html" %}
+{% block title %}Liked Songs – MyMusic{% endblock %}
+
+{% block content %}
+<style>
+  /* ── page background ── */
+  .liked-page {
+    background: linear-gradient(180deg, #1a1a1a 0%, #000 340px);
+    min-height: 100vh;
+    padding-bottom: 40px;
+  }
+
+  /* ── header ── */
+  .liked-header {
+    display: flex;
+    align-items: flex-end;
+    gap: 28px;
+    padding: 40px 0 28px;
+  }
+  .liked-header__cover {
+    width: 200px;
+    height: 200px;
+    border-radius: 12px;
+    background:
+      radial-gradient(ellipse at 30% 25%, rgba(255,255,255,.18) 0%, transparent 60%),
+      linear-gradient(145deg, #2a2a2a 0%, #000 100%);
+    border: 1px solid rgba(255,255,255,.1);
+    box-shadow: 0 24px 60px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 80px;
+    flex-shrink: 0;
+  }
+  .liked-header__info { display: flex; flex-direction: column; gap: 6px; }
+  .liked-header__label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    color: rgba(255,255,255,.4);
+  }
+  .liked-header__title {
+    font-size: 52px;
+    font-weight: 900;
+    line-height: 1;
+    color: #fff;
+    letter-spacing: -.02em;
+  }
+  .liked-header__sub { font-size: 13px; color: rgba(255,255,255,.45); margin-top: 4px; }
+
+  /* ── divider ── */
+  .liked-divider {
+    height: 1px;
+    background: linear-gradient(90deg, rgba(255,255,255,.12), transparent);
+    margin: 4px 0 20px;
+  }
+
+  /* ── play button ── */
+  .liked-play-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 24px;
+    background: #fff;
+    color: #000;
+    border: none;
+    border-radius: 999px;
+    padding: 12px 32px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 20px rgba(255,255,255,.12);
+    transition: box-shadow .15s, transform .1s;
+  }
+  .liked-play-btn:hover {
+    box-shadow: 0 6px 28px rgba(255,255,255,.22);
+    transform: scale(1.02);
+  }
+
+  /* ── column headers ── */
+  .liked-cols-header {
+    display: grid;
+    grid-template-columns: 40px 1fr 180px 48px;
+    gap: 12px;
+    padding: 4px 12px 8px;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+    margin-bottom: 4px;
+  }
+  .liked-cols-header span {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    color: rgba(255,255,255,.3);
+  }
+
+  /* ── song row ── */
+  .liked-row {
+    display: grid;
+    grid-template-columns: 40px 1fr 180px 48px;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background .12s;
+  }
+  .liked-row:hover { background: rgba(255,255,255,.06); }
+
+  .liked-row__num {
+    font-size: 13px;
+    color: rgba(255,255,255,.3);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .liked-row__cover {
+    width: 40px; height: 40px;
+    border-radius: 4px;
+    background: #1a1a1a;
+    background-size: cover;
+    background-position: center;
+    flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,.06);
+  }
+  .liked-row__info { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .liked-row__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .liked-row__title {
+    font-size: 14px;
+    font-weight: 500;
+    color: #fff;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .liked-row__artist {
+    font-size: 12px;
+    color: rgba(255,255,255,.4);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .liked-row__album {
+    font-size: 13px;
+    color: rgba(255,255,255,.35);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .liked-row__unlike {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.15);
+    background: transparent;
+    color: #fff;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0;
+    transition: opacity .12s, background .12s;
+    justify-self: center;
+  }
+  .liked-row:hover .liked-row__unlike { opacity: 1; }
+  .liked-row__unlike:hover { background: rgba(255,255,255,.1); }
+
+  .liked-empty {
+    color: rgba(255,255,255,.35);
+    font-size: 14px;
+    margin-top: 32px;
+  }
+</style>
+
+<div class="liked-page">
+  <div class="liked-header">
+    <div class="liked-header__cover">♥</div>
+    <div class="liked-header__info">
+      <span class="liked-header__label">Playlist</span>
+      <h1 class="liked-header__title">Liked Songs</h1>
+      <span class="liked-header__sub">{{ current_user.display_name }} • {{ liked_songs|length }} song{% if liked_songs|length != 1 %}s{% endif %}</span>
+    </div>
+  </div>
+
+  <div class="liked-divider"></div>
+
+  {% if liked_songs %}
+  <button class="liked-play-btn" id="btnPlayAllLiked">▶ Play all</button>
+
+  <div class="liked-cols-header">
+    <span style="text-align:center;">#</span>
+    <span>Title</span>
+    <span>Album</span>
+    <span></span>
+  </div>
+
+  <div id="likedSongsList">
+    {% for song in liked_songs %}
+    <div class="liked-row"
+         data-song-id="{{ song.id }}"
+         data-title="{{ song.title|e }}"
+         data-artist="{{ song.artist|e }}"
+         data-cover="{{ song.cover_url or '' }}"
+         data-audio="{{ song.audio_url or '' }}">
+      <div class="liked-row__num">
+        <span class="row-num">{{ loop.index }}</span>
+        <button type="button" class="row-play-btn" tabindex="-1" title="Play">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        </button>
+      </div>
+      <div class="liked-row__info">
+        <div class="liked-row__cover" style="background-image:url('{{ song.cover_url or url_for('serve_cover', filename='default_cover.png') }}');"></div>
+        <div class="liked-row__text">
+          <span class="liked-row__title">{{ song.title }}</span>
+          <span class="liked-row__artist">{{ song.artist or 'Unknown artist' }}</span>
+        </div>
+      </div>
+      <div class="liked-row__album">{{ song.album or '—' }}</div>
+      <button class="liked-row__unlike" data-song-id="{{ song.id }}" title="Unlike">♥</button>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% else %}
+  <div class="empty-state" style="padding:56px 24px;">
+    <div class="empty-state__icon">
+      <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+    </div>
+    <div class="empty-state__title">No liked songs yet</div>
+    <div class="empty-state__sub">Hit ♥ while a song is playing to save it here.</div>
+    <a href="{{ url_for('song_library', view='all') }}" data-shell-link class="empty-state__cta">Browse songs</a>
+  </div>
+  {% endif %}
+</div>
+
+<script data-page-init>
+(function () {
+  // Play a single row
+  function rowToTrack(row) {
+    return {
+      id:        parseInt(row.dataset.songId),
+      title:     row.dataset.title,
+      artist:    row.dataset.artist,
+      cover_url: row.dataset.cover,
+      audio_url: row.dataset.audio,
+    };
+  }
+
+  // click row → play
+  document.querySelectorAll('#likedSongsList .liked-row').forEach((row, idx, rows) => {
+    row.addEventListener('click', (e) => {
+      if (e.target.closest('.liked-row__unlike')) return;
+      const tracks = Array.from(rows).map(rowToTrack);
+      if (window.AppPlayer) window.AppPlayer.playPlaylist(tracks, idx, { sourceLabel: 'Liked Songs' });
+    });
+  });
+
+  // play all
+  const btnPlayAll = document.getElementById('btnPlayAllLiked');
+  if (btnPlayAll) {
+    btnPlayAll.addEventListener('click', () => {
+      const rows = document.querySelectorAll('#likedSongsList .liked-row');
+      const tracks = Array.from(rows).map(rowToTrack);
+      if (window.AppPlayer && tracks.length) window.AppPlayer.playPlaylist(tracks, 0, { sourceLabel: 'Liked Songs' });
+    });
+  }
+
+  // context menu on song rows
+  document.addEventListener('contextmenu', e => {
+    const row = e.target.closest('.liked-row[data-song-id]');
+    if (!row) return;
+    e.preventDefault();
+    e.stopPropagation();
+    window._openSongCtxMenu?.(e.clientX, e.clientY, row.dataset.songId);
+  });
+
+  // unlike button
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('.liked-row__unlike');
+    if (!btn) return;
+    e.stopPropagation();
+    const songId = btn.dataset.songId;
+    try {
+      const r = await fetch(`/api/songs/${songId}/like`, { method: 'POST', credentials: 'same-origin' });
+      const d = await r.json();
+      if (d.success && !d.liked) {
+        btn.closest('.liked-row').remove();
+        const sub = document.querySelector('.liked-header__sub');
+        if (sub) {
+          const remaining = document.querySelectorAll('#likedSongsList .liked-row').length;
+          sub.textContent = sub.textContent.replace(/\d+ song/, `${remaining} song`);
+        }
+        window.dispatchEvent(new CustomEvent('like-state-changed', { detail: { songId: parseInt(songId), liked: false } }));
+      }
+    } catch (_) {}
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign up — MyMusic</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}" />
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-shell">
+
+      <div class="auth-top">
+        <a class="brand" href="{{ url_for('index') }}">
+          <span class="brand__dot">♪</span>
+          <span class="brand__name">MyMusic</span>
+        </a>
+      </div>
+
+      <form id="signupForm" action="{{ url_for('signup') }}" method="POST" novalidate>
+
+        <!-- SCREEN 0: EMAIL -->
+        <div id="emailScreen">
+          <h1 class="auth-title">Sign up to start listening</h1>
+          <p class="auth-sub">Free forever. No credit card.</p>
+
+          <div class="card">
+            {% if error %}
+              <div class="alert">{{ error }}</div>
+            {% endif %}
+
+            <div class="field">
+              <label for="email">Email address</label>
+              <input class="input" type="email" id="email" name="email"
+                     placeholder="name@example.com" autocomplete="email" required />
+            </div>
+
+            <button type="button" class="btn btn--primary" style="margin-top:20px;" id="btnEmailNext">Next</button>
+          </div>
+
+          <div class="alt-line">
+            Already have an account?
+            <a class="link" href="{{ url_for('login') }}">Log in</a>
+          </div>
+        </div>
+
+        <!-- SCREEN 1–3: WIZARD -->
+        <div id="wizardScreen" style="display:none;">
+          <div class="card">
+            <div class="progress"><div class="progress__fill" id="progressFill"></div></div>
+
+            <!-- STEP 1: PASSWORD -->
+            <section class="step step--active" data-step="1">
+              <div class="step-head">
+                <button class="back-btn" type="button" data-back-email>‹</button>
+                <div>
+                  <div class="step-eyebrow">Step 1 of 3</div>
+                  <div class="step-title">Create a password</div>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="password">Password</label>
+                <div class="password-row">
+                  <input class="input" type="password" id="password" name="password"
+                         placeholder="Create a password" autocomplete="new-password" required />
+                  <button type="button" class="password-toggle" id="togglePwd" aria-label="Show password">👁</button>
+                </div>
+              </div>
+
+              <div class="hints">
+                <div class="hints__lead">Your password must contain at least</div>
+                <div class="hint"><span class="hint__dot">✔</span><span>1 letter</span></div>
+                <div class="hint"><span class="hint__dot">✔</span><span>1 number or special character (e.g. # ? ! &amp;)</span></div>
+                <div class="hint"><span class="hint__dot">✔</span><span>10 characters</span></div>
+              </div>
+
+              <button type="button" class="btn btn--primary" style="margin-top:20px;" data-next>Next</button>
+            </section>
+
+            <!-- STEP 2: ABOUT YOU -->
+            <section class="step" data-step="2">
+              <div class="step-head">
+                <button class="back-btn" type="button" data-back>‹</button>
+                <div>
+                  <div class="step-eyebrow">Step 2 of 3</div>
+                  <div class="step-title">Tell us about yourself</div>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="name">Name</label>
+                <input class="input" id="name" name="display_name" type="text"
+                       placeholder="This name will appear on your profile" />
+              </div>
+
+              <div class="field">
+                <label>Date of birth</label>
+                <div class="dob-grid">
+                  <input class="input" type="text" inputmode="numeric" placeholder="Day" name="day" />
+                  <select class="input" name="month">
+                    <option>January</option><option>February</option><option>March</option>
+                    <option>April</option><option>May</option><option>June</option>
+                    <option>July</option><option>August</option><option>September</option>
+                    <option>October</option><option>November</option><option>December</option>
+                  </select>
+                  <input class="input" type="text" inputmode="numeric" placeholder="Year" name="year" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Gender</label>
+                <div class="choice-row">
+                  <div class="choice">
+                    <input type="radio" id="g-man" name="gender" value="Man">
+                    <label for="g-man">Man</label>
+                  </div>
+                  <div class="choice">
+                    <input type="radio" id="g-woman" name="gender" value="Woman">
+                    <label for="g-woman">Woman</label>
+                  </div>
+                  <div class="choice">
+                    <input type="radio" id="g-na" name="gender" value="Prefer not to say">
+                    <label for="g-na">Prefer not to say</label>
+                  </div>
+                </div>
+              </div>
+
+              <button type="button" class="btn btn--primary" style="margin-top:20px;" data-next>Next</button>
+            </section>
+
+            <!-- STEP 3: TERMS -->
+            <section class="step" data-step="3">
+              <div class="step-head">
+                <button class="back-btn" type="button" data-back>‹</button>
+                <div>
+                  <div class="step-eyebrow">Step 3 of 3</div>
+                  <div class="step-title">Almost done</div>
+                </div>
+              </div>
+
+              <div class="terms-card">
+                <input type="checkbox" id="chk1" name="no_marketing">
+                <label for="chk1">I'd rather not receive marketing emails from MyMusic.</label>
+              </div>
+
+              <div class="terms-card">
+                <input type="checkbox" id="chk2" name="share_data" checked>
+                <label for="chk2">Share my registration data to personalize my recommendations.</label>
+              </div>
+
+              <div class="fineprint">
+                By clicking Sign up, you agree to MyMusic's
+                <a href="#">Terms and Conditions</a> and <a href="#">Privacy Policy</a>.
+              </div>
+
+              <button type="submit" class="btn btn--primary" style="margin-top:20px;" id="btnSignUp">Sign up</button>
+            </section>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const emailScreen  = document.getElementById('emailScreen');
+  const wizardScreen = document.getElementById('wizardScreen');
+  const btnEmailNext = document.getElementById('btnEmailNext');
+  const form         = document.getElementById('signupForm');
+
+  const emailInput    = document.getElementById('email');
+  const passwordInput = document.getElementById('password');
+  const nameInput     = document.getElementById('name');
+
+  const dayInput     = form ? form.elements['day']    : null;
+  const yearInput    = form ? form.elements['year']   : null;
+  const genderInputs = form ? form.elements['gender'] : null;
+
+  const steps        = document.querySelectorAll('.step');
+  const progressFill = document.getElementById('progressFill');
+  const totalSteps   = steps.length;
+  let currentStep    = 1;
+
+  const togglePwd = document.getElementById('togglePwd');
+  const hintItems = document.querySelectorAll('.hint');
+  const step1Next = document.querySelector('.step[data-step="1"] [data-next]');
+
+  function showError(message) { alert(message); }
+
+  function validateEmail() {
+    const value = (emailInput.value || '').trim();
+    if (!value) { showError('Please enter your email address.'); emailInput.focus(); return false; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      showError('That email address is not valid.'); emailInput.focus(); return false;
+    }
+    return true;
+  }
+
+  function validatePassword() {
+    const pwd = passwordInput.value || '';
+    if (pwd.length < 10) { showError('Password must be at least 10 characters.'); passwordInput.focus(); return false; }
+    if (!/[A-Za-z]/.test(pwd)) { showError('Password must contain at least 1 letter.'); passwordInput.focus(); return false; }
+    if (!(/[0-9]/.test(pwd) || /[^A-Za-z0-9]/.test(pwd))) {
+      showError('Password must contain a number or symbol (e.g. # ? ! &).'); passwordInput.focus(); return false;
+    }
+    return true;
+  }
+
+  function validateProfile() {
+    if (!(nameInput.value || '').trim()) { showError('Name cannot be empty.'); nameInput.focus(); return false; }
+
+    const dayVal = parseInt(dayInput.value, 10);
+    if (isNaN(dayVal) || dayVal < 1 || dayVal > 31) { showError('Please enter a valid day of birth.'); dayInput.focus(); return false; }
+
+    const yearVal = parseInt(yearInput.value, 10);
+    const nowYear = new Date().getFullYear();
+    if (isNaN(yearVal) || yearVal < 1900 || yearVal > nowYear) { showError('Please enter a valid birth year.'); yearInput.focus(); return false; }
+
+    let genderSelected = false;
+    if (genderInputs) {
+      if (genderInputs.length !== undefined) {
+        for (let i = 0; i < genderInputs.length; i++) if (genderInputs[i].checked) { genderSelected = true; break; }
+      } else genderSelected = genderInputs.checked;
+    }
+    if (!genderSelected) { showError('Please select a gender.'); return false; }
+    return true;
+  }
+
+  function showStep(step) {
+    currentStep = step;
+    steps.forEach(section => section.classList.toggle('step--active', Number(section.dataset.step) === step));
+    if (progressFill) progressFill.style.width = (step / totalSteps) * 100 + '%';
+  }
+
+  if (btnEmailNext) {
+    btnEmailNext.addEventListener('click', () => {
+      if (!validateEmail()) return;
+      emailScreen.style.display  = 'none';
+      wizardScreen.style.display = 'block';
+      showStep(1);
+    });
+  }
+
+  document.querySelectorAll('[data-next]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (currentStep === 1 && !validatePassword()) return;
+      if (currentStep === 2 && !validateProfile()) return;
+      if (currentStep < totalSteps) showStep(currentStep + 1);
+    });
+  });
+
+  document.querySelectorAll('[data-back]').forEach(btn => {
+    btn.addEventListener('click', () => { if (currentStep > 1) showStep(currentStep - 1); });
+  });
+
+  const backToEmailBtn = document.querySelector('[data-back-email]');
+  if (backToEmailBtn) {
+    backToEmailBtn.addEventListener('click', () => {
+      wizardScreen.style.display = 'none';
+      emailScreen.style.display  = 'block';
+    });
+  }
+
+  if (form) {
+    form.addEventListener('submit', function (e) {
+      if (!validateEmail()) { e.preventDefault(); emailScreen.style.display = 'block'; wizardScreen.style.display = 'none'; return; }
+      if (!validatePassword()) { e.preventDefault(); emailScreen.style.display = 'none'; wizardScreen.style.display = 'block'; showStep(1); return; }
+      if (!validateProfile()) { e.preventDefault(); emailScreen.style.display = 'none'; wizardScreen.style.display = 'block'; showStep(2); return; }
+    });
+  }
+
+  if (togglePwd && passwordInput) {
+    togglePwd.addEventListener('click', () => {
+      passwordInput.type = passwordInput.type === 'password' ? 'text' : 'password';
+    });
+  }
+
+  function updatePasswordHints() {
+    const pwd = passwordInput.value || '';
+    const conditions = [
+      /[A-Za-z]/.test(pwd),
+      /[0-9]/.test(pwd) || /[^A-Za-z0-9]/.test(pwd),
+      pwd.length >= 10,
+    ];
+    hintItems.forEach((item, idx) => item.classList.toggle('hint--ok', !!conditions[idx]));
+    if (step1Next) {
+      const allOk = conditions.every(Boolean);
+      step1Next.disabled = !allOk;
+      step1Next.classList.toggle('is-disabled', !allOk);
+    }
+  }
+  if (passwordInput) {
+    passwordInput.addEventListener('input', updatePasswordHints);
+    updatePasswordHints();
+  }
+
+  showStep(1);
+});
+</script>
+</body>
+</html>

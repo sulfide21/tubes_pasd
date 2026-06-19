@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MyMusic — Listen your way</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}" />
+</head>
+<body>
+  <div class="landing">
+
+    <!-- Nav -->
+    <nav class="nav">
+      <a class="brand" href="{{ url_for('index') }}">
+        <span class="brand__dot">♪</span>
+        <span class="brand__name">MyMusic</span>
+      </a>
+      <div class="nav__actions">
+        <a class="nav__link" href="{{ url_for('login') }}">Log in</a>
+        <a class="btn btn--ghost" href="{{ url_for('signup') }}">Sign up</a>
+      </div>
+    </nav>
+
+    <!-- Hero -->
+    <header class="hero">
+      <span class="hero__eyebrow"><i data-lucide="audio-lines"></i> Your sound, organized</span>
+      <h1 class="hero__title">Music that knows what you'll play next.</h1>
+      <p class="hero__sub">
+        Stream your library, build playlists, follow lyrics in real time, and let
+        the built-in MusicAI assistant queue the perfect track for any mood — all
+        in one clean, fast player.
+      </p>
+      <div class="hero__cta">
+        <a class="btn btn--primary btn--lg" style="width:auto;" href="{{ url_for('signup') }}">Get started — it's free</a>
+        <a class="btn btn--ghost btn--lg" href="{{ url_for('login') }}">Log in</a>
+      </div>
+    </header>
+
+    <!-- Features -->
+    <section class="features">
+      <article class="feature">
+        <div class="feature__icon"><i data-lucide="bot"></i></div>
+        <h3 class="feature__title">MusicAI assistant</h3>
+        <p class="feature__text">
+          Just ask. "Play something sad," "queue some hype gym music" — the assistant
+          reads your mood and builds the queue for you.
+        </p>
+      </article>
+      <article class="feature">
+        <div class="feature__icon"><i data-lucide="sparkles"></i></div>
+        <h3 class="feature__title">Smart recommendations</h3>
+        <p class="feature__text">
+          Daily picks that learn from your playlists and listening history, so there's
+          always something new worth pressing play on.
+        </p>
+      </article>
+      <article class="feature">
+        <div class="feature__icon"><i data-lucide="mic-vocal"></i></div>
+        <h3 class="feature__title">Lyrics, front and center</h3>
+        <p class="feature__text">
+          Open the lyrics panel and sing along. Pulled automatically for every track
+          that has them.
+        </p>
+      </article>
+      <article class="feature">
+        <div class="feature__icon"><i data-lucide="list-music"></i></div>
+        <h3 class="feature__title">A queue you control</h3>
+        <p class="feature__text">
+          Reorder, shuffle, loop, and remove on the fly. Your next song is always one
+          click away.
+        </p>
+      </article>
+    </section>
+
+    <!-- Footer -->
+    <footer class="landing-foot">
+      <span>© {{ current_year }} MyMusic</span>
+      <span>Built as a Data Structures &amp; Data Science project.</span>
+    </footer>
+
+  </div>
+
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script>
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+</html>

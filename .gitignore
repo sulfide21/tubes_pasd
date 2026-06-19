@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Secrets — never commit real keys
+.env
+
+# Media (too large for Git; not shipped)
+audio/
+covers/
+
+# Database backups & logs
+*.bak
+app.db.bak_*
+*.log
+flask_run.log
+
+# Tooling / generated output
+graphify-out/
+laporan/
+.agents/
+
+# OS / editor
+.DS_Store
+Thumbs.db

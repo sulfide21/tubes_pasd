@@ -1,0 +1,340 @@
+{% extends "base_admin.html" %}
+
+{% block title %}Add Song{% endblock %}
+{% block active_nav %}songs{% endblock %}
+{% block page_title %}Add Song{% endblock %}
+{% block page_badge %}<span class="adm-badge">New</span>{% endblock %}
+
+{% block styles %}
+<style>
+  .form-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 640px);
+    justify-content: center;
+    gap: 20px;
+  }
+  .adm-content { align-items: stretch; }
+  .yt-card {
+    max-width: 640px;
+    margin: 0 auto;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .yt-card-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-main);
+  }
+  .yt-card-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: -6px;
+  }
+  .yt-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .yt-input {
+    flex: 1;
+    background: #0b0b0b;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 12px;
+    color: var(--text-main);
+    outline: none;
+    font-family: inherit;
+  }
+  .yt-input:focus { border-color: rgba(255,255,255,.3); }
+  .yt-status {
+    font-size: 12px;
+    color: var(--text-muted);
+    min-height: 18px;
+  }
+  .divider-label {
+    max-width: 640px;
+    margin: 4px auto 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text-muted);
+    font-size: 11px;
+  }
+  .divider-label::before,
+  .divider-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border-subtle);
+  }
+  /* Loading overlay */
+  #ytOverlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    background: rgba(0,0,0,.75);
+    backdrop-filter: blur(4px);
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity .25s;
+  }
+  #ytOverlay.is-visible { opacity: 1; }
+  .yt-overlay-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 32px 40px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    min-width: 300px;
+  }
+  .yt-spinner {
+    width: 36px;
+    height: 36px;
+    border: 3px solid rgba(255,255,255,.12);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: yt-spin .75s linear infinite;
+  }
+  @keyframes yt-spin { to { transform: rotate(360deg); } }
+  .yt-overlay-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-main);
+  }
+  #ytOverlayMsg {
+    font-size: 12px;
+    color: var(--text-muted);
+    min-height: 18px;
+    transition: opacity .2s;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+  <!-- PAGE HEADER -->
+  <div style="max-width:640px; margin:0 auto; text-align:center; padding-bottom:4px;">
+    <h1 class="page-title">Add New Song</h1>
+    <p class="page-subtitle">Fill in song details. The data will be added to the music library.</p>
+  </div>
+
+  <!-- YOUTUBE QUICK ADD -->
+  <div class="yt-card">
+    <div class="yt-card-title">Quick Add from YouTube</div>
+    <p class="yt-card-sub">Paste a YouTube URL — title, artist, year, cover, and audio are extracted automatically.</p>
+    <div class="yt-row">
+      <input id="ytUrl" class="yt-input" type="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
+      <button id="ytExtractBtn" type="button" class="btn-primary" style="white-space:nowrap;">Extract &amp; Add</button>
+    </div>
+    <div id="ytStatus" class="yt-status"></div>
+  </div>
+
+  <div class="divider-label">or add manually</div>
+
+  <section class="form-layout">
+    <form class="form-card" method="POST" enctype="multipart/form-data"
+          action="{{ url_for('admin_add_song') }}">
+
+      <h2 class="form-card-title">Song information</h2>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="song-id">Song ID</label>
+          <input id="song-id" type="text" value="{{ next_song_code }}" readonly>
+          <span class="hint">Auto-generated — no need to change.</span>
+        </div>
+        <div class="form-group">
+          <label for="song-title">Title</label>
+          <input id="song-title" name="title" type="text" placeholder="Song title">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="song-artist">Artist</label>
+          <input id="song-artist" name="artist" type="text" placeholder="Artist / band name">
+        </div>
+        <div class="form-group">
+          <label for="song-year">Year</label>
+          <input id="song-year" name="year" type="number" min="1900" max="2100" placeholder="2025">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="song-album">Album</label>
+          <input id="song-album" name="album" type="text" placeholder="Album name (optional)">
+        </div>
+        <div class="form-group">
+          <label for="song-genre">Genre</label>
+          <select id="song-genre" name="genre">
+            <option value="">Select genre</option>
+            <option>Pop</option>
+            <option>Rock</option>
+            <option>EDM</option>
+            <option>Hip-Hop</option>
+            <option>Jazz</option>
+            <option>Classical</option>
+            <option>Metal</option>
+            <option>Other</option>
+          </select>
+          <input id="song-genre-custom" name="genre_custom" type="text"
+                 placeholder="Type a custom genre" style="display:none; margin-top:8px;">
+          <span class="hint">Helps filtering on the user side. Pick "Other" to type your own.</span>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="cover-url">Cover image URL (optional)</label>
+          <input id="cover-url" name="cover_url" type="text" placeholder="https://example.com/cover.jpg">
+          <span class="hint">Use this if you don't upload a file.</span>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="cover-file">Cover image file (.jpg, .png, .gif)</label>
+          <input id="cover-file" name="cover_file" type="file" accept=".jpg,.jpeg,.png,.gif">
+          <span class="hint">If provided, this overrides the URL above.</span>
+        </div>
+        <div class="form-group">
+          <label for="song-file-upload">Audio file (.mp3, .wav, .ogg, .m4a)</label>
+          <input id="song-file-upload" name="audio_file" type="file" accept=".mp3,.wav,.ogg,.m4a">
+          <span class="hint">Duration is read automatically from the file.</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="song-desc">Description / notes</label>
+        <textarea id="song-desc" name="description" placeholder="Additional notes (optional)"></textarea>
+      </div>
+
+      <div class="form-group">
+        <label for="song-lyrics">Lyrics <span style="font-weight:400;color:#6a6a6a;">(optional)</span></label>
+        <textarea id="song-lyrics" name="lyrics" rows="10"
+                  placeholder="Song lyrics (can be auto-filled on upload)"></textarea>
+      </div>
+
+      <div class="form-actions">
+        <a href="{{ url_for('admin_page') }}" class="btn-secondary">Cancel</a>
+        <button type="submit" class="btn-primary">Save Song</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- YOUTUBE LOADING OVERLAY -->
+  <div id="ytOverlay">
+    <div class="yt-overlay-card">
+      <div class="yt-spinner"></div>
+      <div class="yt-overlay-title">Extracting from YouTube</div>
+      <div id="ytOverlayMsg">Fetching video metadata…</div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  /* ── Custom genre: reveal text input when "Other" is picked ── */
+  (function () {
+    const sel = document.getElementById('song-genre');
+    const custom = document.getElementById('song-genre-custom');
+    if (sel && custom) {
+      const toggle = () => {
+        const isOther = sel.value === 'Other';
+        custom.style.display = isOther ? '' : 'none';
+        if (!isOther) custom.value = '';
+      };
+      sel.addEventListener('change', toggle);
+      toggle();
+    }
+  })();
+
+  /* ── Loading overlay ─────────────────────────────────── */
+  const overlay    = document.getElementById('ytOverlay');
+  const overlayMsg = document.getElementById('ytOverlayMsg');
+  const overlaySteps = [
+    [0,   'Fetching video metadata…'],
+    [4000, 'Downloading audio — this can take a minute…'],
+    [20000,'Still downloading, hang tight…'],
+    [50000,'Almost there…'],
+    [90000,'Taking longer than usual, please wait…'],
+  ];
+  let _overlayTimers = [];
+
+  function showOverlay() {
+    overlay.style.display = 'flex';
+    requestAnimationFrame(() => overlay.classList.add('is-visible'));
+    overlaySteps.forEach(([delay, msg]) => {
+      _overlayTimers.push(setTimeout(() => { overlayMsg.textContent = msg; }, delay));
+    });
+  }
+
+  function hideOverlay() {
+    _overlayTimers.forEach(clearTimeout);
+    _overlayTimers = [];
+    overlay.classList.remove('is-visible');
+    setTimeout(() => { overlay.style.display = 'none'; }, 250);
+  }
+
+  /* ── Extract & Add ───────────────────────────────────── */
+  document.getElementById('ytExtractBtn').addEventListener('click', async () => {
+    const urlInput = document.getElementById('ytUrl');
+    const btn      = document.getElementById('ytExtractBtn');
+    const statusEl = document.getElementById('ytStatus');
+    const url      = urlInput.value.trim();
+
+    if (!url) {
+      statusEl.style.color = '#fca5a5';
+      statusEl.textContent = 'Paste a YouTube URL first.';
+      return;
+    }
+
+    btn.disabled     = true;
+    btn.textContent  = 'Extracting…';
+    statusEl.textContent = '';
+    showOverlay();
+
+    try {
+      const res  = await fetch('{{ url_for("admin_extract_youtube") }}', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ url }),
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        overlayMsg.textContent = 'Done! Redirecting…';
+        window.location.href = data.redirect;
+      } else {
+        hideOverlay();
+        statusEl.style.color = '#fca5a5';
+        statusEl.textContent = data.error || 'Extraction failed.';
+        btn.disabled    = false;
+        btn.textContent = 'Extract & Add';
+      }
+    } catch (e) {
+      hideOverlay();
+      statusEl.style.color = '#fca5a5';
+      statusEl.textContent = 'Request failed — is the server running?';
+      btn.disabled    = false;
+      btn.textContent = 'Extract & Add';
+    }
+  });
+
+  document.getElementById('ytUrl').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('ytExtractBtn').click();
+  });
+</script>
+{% endblock %}

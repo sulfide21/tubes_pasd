@@ -1,0 +1,322 @@
+{% extends "base_admin.html" %}
+
+{% block title %}Songs{% endblock %}
+{% block active_nav %}songs{% endblock %}
+{% block page_title %}Songs{% endblock %}
+{% block page_badge %}<span class="adm-badge">Library</span>{% endblock %}
+
+{% block styles %}
+<style>
+  .content-inner {
+    max-width: 1200px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .filter-input {
+    flex: 1;
+    min-width: 200px;
+    background: #0b0b0b;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    padding: 7px 12px;
+    font-size: 12px;
+    color: var(--text-main);
+    outline: none;
+    font-family: inherit;
+  }
+  .filter-input:focus { border-color: rgba(255,255,255,.3); }
+  .filter-select {
+    min-width: 140px;
+    background: #0b0b0b;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    padding: 7px 10px;
+    font-size: 12px;
+    color: var(--text-main);
+    outline: none;
+    font-family: inherit;
+  }
+  .btn-small-ghost {
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-main);
+    border: 1px solid var(--border-subtle);
+    padding: 6px 12px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .table-card {
+    background: var(--bg-card);
+    border-radius: 10px;
+    border: 1px solid var(--border-subtle);
+    padding: 14px;
+    overflow-x: auto;
+  }
+  .table-card table { font-size: 12px; }
+  .song-cover-thumb {
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    object-fit: cover;
+    display: block;
+    background: #222;
+  }
+  .pagination {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .page-btn {
+    background: transparent;
+    border: 1px solid var(--border-subtle);
+    color: var(--text-muted);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background .15s, color .15s;
+  }
+  .page-btn:hover:not(:disabled) { background: rgba(255,255,255,.06); color: var(--text-main); }
+  .page-btn.is-active { background: rgba(255,255,255,.1); color: var(--text-main); border-color: rgba(255,255,255,.3); }
+  .page-btn:disabled { opacity: .3; cursor: default; }
+  .page-info { font-size: 12px; color: var(--text-muted); margin-left: 8px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="content-inner">
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div class="page-title-block">
+      <h1 class="page-title">All Songs</h1>
+      <p class="page-subtitle">Search, filter, edit, or delete songs in the library.</p>
+    </div>
+    <a href="{{ url_for('admin_add_song') }}" class="btn-primary">+ Add Song</a>
+  </div>
+
+  <!-- FILTER BAR -->
+  <div class="filter-bar">
+    <input id="songSearch" class="filter-input" placeholder="Search title, artist, album…" autocomplete="off">
+    <select id="genreFilter" class="filter-select">
+      <option value="">All Genres</option>
+      {% for g in genres %}
+      <option value="{{ g }}">{{ g }}</option>
+      {% endfor %}
+    </select>
+    <select id="songSort" class="filter-select">
+      <option value="date_desc">Sort: Newest First</option>
+      <option value="date_asc">Sort: Oldest First</option>
+      <option value="title_asc">Sort: Title (A–Z)</option>
+      <option value="title_desc">Sort: Title (Z–A)</option>
+      <option value="year_desc">Sort: Year (Newest)</option>
+      <option value="year_asc">Sort: Year (Oldest)</option>
+    </select>
+    <button id="btnResetSearch" type="button" class="btn-small-ghost">Reset</button>
+  </div>
+
+  <!-- MAIN TABLE -->
+  <section class="table-card">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:44px;"></th>
+          <th style="width:22%;">Title</th>
+          <th style="width:14%;">Artist</th>
+          <th style="width:11%;">Album</th>
+          <th style="width:7%;">Genre</th>
+          <th style="width:5%;">Year</th>
+          <th style="width:5%;">Dur</th>
+          <th style="width:7%;">Downloads</th>
+          <th style="width:10%;">Date Added</th>
+          <th style="width:10%;">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="songTbody">
+        {% for song in songs %}
+        <tr class="song-row" data-date="{{ song.created_at.strftime('%Y-%m-%d') if song.created_at else '' }}">
+          <td>
+            <img class="song-cover-thumb"
+                 src="{{ song.cover_url or url_for('serve_cover', filename='default_cover.png') }}"
+                 alt="">
+          </td>
+          <td>{{ song.title }}</td>
+          <td style="color:var(--text-muted);">{{ song.artist }}</td>
+          <td>
+            {% if song.album %}<span class="tag">{{ song.album }}</span>
+            {% else %}<span class="tag">Single</span>{% endif %}
+          </td>
+          <td style="color:var(--text-muted);">{{ song.genre or '—' }}</td>
+          <td style="color:var(--text-muted);">{{ song.year or '—' }}</td>
+          <td style="color:var(--text-muted);">
+            {% if song.duration_ms %}
+              {% set mins = (song.duration_ms // 60000) %}
+              {% set secs = (song.duration_ms // 1000) % 60 %}
+              {{ mins }}:{% if secs < 10 %}0{% endif %}{{ secs }}
+            {% else %}—{% endif %}
+          </td>
+          <td style="color:var(--text-muted);">{{ download_counts.get(song.id, 0) }}</td>
+          <td style="color:var(--text-muted);">
+            {{ song.created_at.strftime('%d %b %Y') if song.created_at else '—' }}
+          </td>
+          <td>
+            <div class="cell-actions">
+              <a href="{{ url_for('admin_edit_song', song_id=song.id) }}" class="btn-small">Edit</a>
+              <form method="POST" action="{{ url_for('admin_delete_song', song_id=song.id) }}"
+                    style="display:inline;" onsubmit="return confirm('Delete this song?');">
+                <button type="submit" class="btn-small btn-small--danger">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr id="emptyRow">
+          <td colspan="10" style="text-align:center; padding:20px; color:var(--text-muted);">
+            No songs in database. Click <strong>+ Add Song</strong> to add the first one.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div id="pagination" class="pagination"></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function mergeSort(arr, compare) {
+    if (arr.length <= 1) return arr.slice();
+    const mid = Math.floor(arr.length / 2);
+    const left = mergeSort(arr.slice(0, mid), compare);
+    const right = mergeSort(arr.slice(mid), compare);
+    let i = 0, j = 0;
+    const out = [];
+    while (i < left.length && j < right.length) {
+      if (compare(left[i], right[j]) <= 0) out.push(left[i++]);
+      else out.push(right[j++]);
+    }
+    while (i < left.length) out.push(left[i++]);
+    while (j < right.length) out.push(right[j++]);
+    return out;
+  }
+
+  const PAGE_SIZE = 15;
+  let currentPage = 1;
+  let filteredRows = [];
+  let songRows = [];
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const input       = document.getElementById('songSearch');
+    const resetBtn    = document.getElementById('btnResetSearch');
+    const genreSel    = document.getElementById('genreFilter');
+    const sortEl      = document.getElementById('songSort');
+    const tbody       = document.getElementById('songTbody');
+    const paginationEl = document.getElementById('pagination');
+    if (!tbody) return;
+
+    songRows = Array.from(tbody.querySelectorAll('tr.song-row'));
+
+    let noResultsRow = document.getElementById('noResultsRow');
+    if (!noResultsRow) {
+      noResultsRow = document.createElement('tr');
+      noResultsRow.id = 'noResultsRow';
+      noResultsRow.style.display = 'none';
+      noResultsRow.innerHTML = '<td colspan="10" style="text-align:center;padding:20px;color:var(--text-muted);">No results found.</td>';
+      tbody.appendChild(noResultsRow);
+    }
+
+    const norm = s => String(s || '').toLowerCase().trim();
+    const safeYear = s => { const n = parseInt(String(s||'').replace(/\D/g,''),10); return isFinite(n)?n:-999999; };
+
+    function applyFilter() {
+      const q = norm(input?.value);
+      const g = norm(genreSel?.value);
+      filteredRows = songRows.filter(row => {
+        const title  = norm(row.children[1]?.innerText);
+        const artist = norm(row.children[2]?.innerText);
+        const album  = norm(row.children[3]?.innerText);
+        const genre  = norm(row.children[4]?.innerText);
+        return (!q || title.includes(q) || artist.includes(q) || album.includes(q))
+            && (!g || genre === g);
+      });
+      renderPage(1);
+    }
+
+    function renderPage(page) {
+      currentPage = page;
+      const start = (page - 1) * PAGE_SIZE;
+      const end   = start + PAGE_SIZE;
+      songRows.forEach(r => r.style.display = 'none');
+      filteredRows.slice(start, end).forEach(r => r.style.display = '');
+      noResultsRow.style.display = filteredRows.length === 0 ? '' : 'none';
+      renderPagination();
+    }
+
+    function renderPagination() {
+      if (!paginationEl) return;
+      const total = Math.ceil(filteredRows.length / PAGE_SIZE);
+      if (total <= 1) { paginationEl.innerHTML = ''; return; }
+
+      const winStart = Math.max(1, currentPage - 2);
+      const winEnd   = Math.min(total, winStart + 4);
+      let html = '';
+      html += `<button class="page-btn" ${currentPage===1?'disabled':''} data-page="${currentPage-1}">&larr;</button>`;
+      for (let i = winStart; i <= winEnd; i++) {
+        html += `<button class="page-btn${i===currentPage?' is-active':''}" data-page="${i}">${i}</button>`;
+      }
+      html += `<button class="page-btn" ${currentPage===total?'disabled':''} data-page="${currentPage+1}">&rarr;</button>`;
+      const showStart = (currentPage - 1) * PAGE_SIZE + 1;
+      const showEnd   = Math.min(currentPage * PAGE_SIZE, filteredRows.length);
+      html += `<span class="page-info">${showStart}–${showEnd} of ${filteredRows.length}</span>`;
+      paginationEl.innerHTML = html;
+      paginationEl.querySelectorAll('.page-btn[data-page]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = parseInt(btn.dataset.page);
+          if (p >= 1 && p <= total) renderPage(p);
+        });
+      });
+    }
+
+    function applySort() {
+      const mode = sortEl.value;
+      songRows = mergeSort(songRows, (a, b) => {
+        const aTitle = norm(a.children[1]?.innerText), bTitle = norm(b.children[1]?.innerText);
+        const aYear  = safeYear(a.children[5]?.innerText), bYear  = safeYear(b.children[5]?.innerText);
+        const aDate  = a.dataset.date || '', bDate = b.dataset.date || '';
+        if (mode === 'title_asc')  return aTitle.localeCompare(bTitle);
+        if (mode === 'title_desc') return bTitle.localeCompare(aTitle);
+        if (mode === 'year_desc')  return bYear - aYear;
+        if (mode === 'year_asc')   return aYear - bYear;
+        if (mode === 'date_desc')  return bDate.localeCompare(aDate);
+        if (mode === 'date_asc')   return aDate.localeCompare(bDate);
+        return 0;
+      });
+      songRows.forEach(r => tbody.appendChild(r));
+      applyFilter();
+    }
+
+    input?.addEventListener('input', applyFilter);
+    genreSel?.addEventListener('change', applyFilter);
+    sortEl?.addEventListener('change', applySort);
+    resetBtn?.addEventListener('click', () => {
+      if (input) input.value = '';
+      if (genreSel) genreSel.value = '';
+      applyFilter();
+      input?.focus();
+    });
+
+    applySort();
+  });
+</script>
+{% endblock %}

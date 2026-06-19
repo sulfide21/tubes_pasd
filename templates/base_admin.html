@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Admin{% endblock %} — MyMusic</title>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --bg-page:   #000000;
+      --bg-main:   #111111;
+      --bg-card:   #151515;
+      --bg-panel:  #000000;
+      --accent:    #ffffff;
+      --text-main: #f5f5f5;
+      --text-muted:#9a9a9a;
+      --border-subtle: rgba(255,255,255,0.14);
+      --radius-card: 8px;
+    }
+
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg-page);
+      color: var(--text-main);
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ── App layout ──────────────────────────── */
+    .adm-app {
+      display: grid;
+      grid-template-columns: 220px minmax(0, 1fr);
+      height: 100vh;
+    }
+
+    /* ── Sidebar ─────────────────────────────── */
+    .adm-sidebar {
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow-y: auto;
+      padding: 14px 12px;
+      scrollbar-width: thin;
+      scrollbar-color: transparent transparent;
+    }
+    .adm-sidebar:hover {
+      scrollbar-color: rgba(255,255,255,.12) transparent;
+    }
+
+    .adm-sidebar__logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 2px 4px 14px;
+      border-bottom: 1px solid rgba(255,255,255,.07);
+      margin-bottom: 10px;
+    }
+
+    .adm-sidebar__logo-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #000;
+      flex-shrink: 0;
+    }
+    .adm-sidebar__logo-icon svg { width: 14px; height: 14px; }
+
+    .adm-sidebar__logo-text {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text-main);
+    }
+
+    .adm-sidebar__nav {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      flex: 1;
+    }
+
+    .adm-sidebar__item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border-left: 2px solid transparent;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+      transition: background .12s, color .12s;
+    }
+    .adm-sidebar__item:hover {
+      background: rgba(255,255,255,.05);
+      color: var(--text-main);
+    }
+    .adm-sidebar__item--active {
+      background: rgba(255,255,255,.06);
+      color: var(--text-main);
+      border-left-color: #fff;
+    }
+    .adm-sidebar__item svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+    .adm-sidebar__footer {
+      padding-top: 10px;
+      border-top: 1px solid rgba(255,255,255,.07);
+      margin-top: auto;
+    }
+
+    .adm-back-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 12px;
+      transition: background .12s, color .12s;
+    }
+    .adm-back-btn:hover {
+      background: rgba(255,255,255,.05);
+      color: var(--text-main);
+    }
+    .adm-back-btn svg { width: 13px; height: 13px; }
+
+    /* ── Main ────────────────────────────────── */
+    .adm-main {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ── Topbar ──────────────────────────────── */
+    .adm-topbar {
+      height: 56px;
+      flex-shrink: 0;
+      background: #000;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 22px;
+    }
+
+    .adm-topbar__left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .adm-topbar__title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .adm-badge {
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.1);
+      color: var(--text-muted);
+    }
+
+    /* ── Avatar / dropdown ───────────────────── */
+    .adm-user-menu { position: relative; }
+
+    .adm-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #151515;
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      font-weight: 700;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .adm-user-menu__dropdown {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      background: #1a1a1a;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      min-width: 190px;
+      padding: 6px 0;
+      box-shadow: 0 16px 40px rgba(0,0,0,.7);
+      display: none;
+      z-index: 100;
+    }
+    .adm-user-menu__dropdown.is-open { display: block; }
+
+    .adm-user-menu__item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 8px 14px;
+      font-size: 13px;
+      color: var(--text-main);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .adm-user-menu__item:hover { background: rgba(255,255,255,.05); }
+
+    .adm-user-menu__item--label {
+      font-size: 12px;
+      color: var(--text-muted);
+      border-bottom: 1px solid rgba(255,255,255,.07);
+      margin-bottom: 4px;
+      cursor: default;
+      padding-bottom: 10px;
+    }
+    .adm-user-menu__email {
+      display: block;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .adm-user-menu__item--danger { color: #f87171; }
+    .adm-user-menu__item--danger:hover { background: rgba(248,113,113,.07); }
+
+    /* ── Content area ────────────────────────── */
+    .adm-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ── Page header ─────────────────────────── */
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .page-title-block { display: flex; flex-direction: column; gap: 4px; }
+    .page-title { font-size: 22px; font-weight: 800; }
+    .page-subtitle { font-size: 13px; color: var(--text-muted); }
+    .primary-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    /* ── Stat cards ──────────────────────────── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+    }
+    .stat-card {
+      background: var(--bg-card);
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--text-muted);
+    }
+    .stat-value { font-size: 24px; font-weight: 700; line-height: 1; }
+    .stat-footer { font-size: 11px; color: var(--text-muted); }
+    .stat-value--warn { color: #fb923c; }
+    .stat-value--ok   { color: #4ade80; }
+
+    /* ── Panel ───────────────────────────────── */
+    .panel {
+      background: var(--bg-card);
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .panel-title { font-size: 14px; font-weight: 600; }
+    .panel-subtitle { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .panel-link {
+      font-size: 12px;
+      color: var(--text-muted);
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .panel-link:hover { color: var(--text-main); }
+
+    /* ── Grid helpers ────────────────────────── */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    /* ── Table ───────────────────────────────── */
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 8px 10px; text-align: left; }
+    th {
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+    }
+    tbody tr:hover td { background: rgba(255,255,255,.03); }
+    .cell-actions { display: flex; gap: 6px; align-items: center; }
+
+    /* ── Buttons ─────────────────────────────── */
+    .btn-primary {
+      border-radius: 999px;
+      background: var(--accent);
+      color: #000;
+      border: none;
+      padding: 9px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+    .btn-primary:hover { filter: brightness(1.05); }
+
+    .btn-secondary {
+      border-radius: 999px;
+      background: transparent;
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      padding: 8px 14px;
+      font-size: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,.05); }
+
+    .btn-small {
+      border-radius: 999px;
+      background: transparent;
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      font-size: 11px;
+      padding: 3px 9px;
+      cursor: pointer;
+      display: inline-block;
+      text-decoration: none;
+    }
+    .btn-small:hover { background: rgba(255,255,255,.05); }
+    .btn-small--danger { border-color: rgba(248,113,113,.5); color: #f87171; }
+    .btn-small--danger:hover { background: rgba(248,113,113,.08); }
+
+    /* ── Tags / badges ───────────────────────── */
+    .tag {
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      font-size: 10px;
+      color: var(--text-muted);
+      display: inline-block;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+    }
+    .badge--green  { border-color: rgba(74,222,128,.35); color: #4ade80; }
+    .badge--gray   { border-color: rgba(255,255,255,.1); color: #555; }
+    .badge--orange { border-color: rgba(251,146,60,.35); color: #fb923c; }
+
+    /* ── Bar charts ──────────────────────────── */
+    .bar-cell { display: flex; align-items: center; gap: 8px; }
+    .bar-track {
+      flex: 1;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.08);
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; border-radius: 999px; background: #fff; }
+    .num { font-variant-numeric: tabular-nums; }
+
+    /* ── Bar list (artist page) ──────────────── */
+    .bar-list { display: flex; flex-direction: column; gap: 8px; }
+    .bar-row  { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+    .bar-label {
+      width: 140px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text-muted);
+    }
+    .bar-count { font-size: 11px; color: var(--text-muted); min-width: 28px; text-align: right; }
+
+    /* ── Forms ───────────────────────────────── */
+    label { font-size: 12px; color: var(--text-muted); display: block; }
+
+    input, select, textarea {
+      background: #0f0f0f;
+      border-radius: 6px;
+      border: 1px solid #2a2a2a;
+      padding: 8px 10px;
+      font-size: 13px;
+      color: var(--text-main);
+      outline: none;
+      width: 100%;
+      font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { border-color: rgba(255,255,255,.35); }
+    input[readonly] { color: var(--text-muted); cursor: default; }
+    textarea { resize: vertical; min-height: 70px; max-height: 300px; }
+
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-row { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+    .form-card {
+      background: var(--bg-card);
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .form-card-title { font-size: 14px; font-weight: 600; }
+    .form-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 4px; }
+    .hint { font-size: 11px; color: var(--text-muted); }
+
+    /* ── Search input ────────────────────────── */
+    .search-input {
+      background: #0b0b0b;
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12px;
+      color: var(--text-main);
+      outline: none;
+      width: 100%;
+      font-family: inherit;
+    }
+    .search-input:focus { border-color: rgba(255,255,255,.3); }
+
+    /* ── Toast ───────────────────────────────── */
+    #adm-toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .adm-toast-item {
+      background: #1c1c1c;
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 13px;
+      color: var(--text-main);
+      box-shadow: 0 8px 24px rgba(0,0,0,.6);
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity .2s, transform .2s;
+      pointer-events: auto;
+    }
+    .adm-toast-item.is-visible { opacity: 1; transform: translateY(0); }
+    .adm-toast-item--success { border-color: rgba(74,222,128,.35); }
+    .adm-toast-item--error   { border-color: rgba(248,113,113,.35); color: #fca5a5; }
+  </style>
+  {% block styles %}{% endblock %}
+</head>
+<body>
+<span hidden>{% block active_nav %}dashboard{% endblock %}</span>
+<div class="adm-app">
+
+  <!-- ── Sidebar ─────────────────────────────── -->
+  <aside class="adm-sidebar">
+    <div class="adm-sidebar__logo">
+      <div class="adm-sidebar__logo-icon">
+        <i data-lucide="music-2"></i>
+      </div>
+      <span class="adm-sidebar__logo-text">MyMusic Admin</span>
+    </div>
+
+    <nav class="adm-sidebar__nav">
+      <a href="{{ url_for('admin_page') }}"
+         class="adm-sidebar__item{% if self.active_nav() == 'dashboard' %} adm-sidebar__item--active{% endif %}">
+        <i data-lucide="layout-dashboard"></i><span>Dashboard</span>
+      </a>
+      <a href="{{ url_for('admin_view_all_song') }}"
+         class="adm-sidebar__item{% if self.active_nav() == 'songs' %} adm-sidebar__item--active{% endif %}">
+        <i data-lucide="music-2"></i><span>Songs</span>
+      </a>
+      <a href="{{ url_for('admin_artists') }}"
+         class="adm-sidebar__item{% if self.active_nav() == 'artists' %} adm-sidebar__item--active{% endif %}">
+        <i data-lucide="mic-2"></i><span>Artists</span>
+      </a>
+      <a href="{{ url_for('admin_users') }}"
+         class="adm-sidebar__item{% if self.active_nav() == 'users' %} adm-sidebar__item--active{% endif %}">
+        <i data-lucide="users"></i><span>Users</span>
+      </a>
+      <a href="{{ url_for('admin_analytics') }}"
+         class="adm-sidebar__item{% if self.active_nav() == 'analytics' %} adm-sidebar__item--active{% endif %}">
+        <i data-lucide="bar-chart-2"></i><span>Analytics</span>
+      </a>
+      <a href="{{ url_for('admin_library_health') }}"
+         class="adm-sidebar__item{% if self.active_nav() == 'health' %} adm-sidebar__item--active{% endif %}">
+        <i data-lucide="shield-check"></i><span>Library Health</span>
+      </a>
+    </nav>
+
+    <div class="adm-sidebar__footer">
+      <a href="/home" class="adm-back-btn">
+        <i data-lucide="arrow-left"></i>
+        Back to app
+      </a>
+    </div>
+  </aside>
+
+  <!-- ── Main ────────────────────────────────── -->
+  <main class="adm-main">
+    <header class="adm-topbar">
+      <div class="adm-topbar__left">
+        <span class="adm-topbar__title">{% block page_title %}Admin{% endblock %}</span>
+        {% block page_badge %}{% endblock %}
+      </div>
+      <div class="adm-user-menu">
+        <button class="adm-avatar" id="adminAvatarBtn">
+          {{ (current_user.display_name or 'A')[0]|upper }}
+        </button>
+        <div class="adm-user-menu__dropdown" id="adminMenuDropdown">
+          <div class="adm-user-menu__item adm-user-menu__item--label">
+            {{ current_user.display_name or 'Admin' }}
+            <span class="adm-user-menu__email">{{ current_user.email }}</span>
+          </div>
+          <a href="{{ url_for('profile_page') }}" class="adm-user-menu__item">Profile</a>
+          <a href="{{ url_for('settings_page') }}" class="adm-user-menu__item">Settings</a>
+          <a href="{{ url_for('logout') }}" class="adm-user-menu__item adm-user-menu__item--danger">Log out</a>
+        </div>
+      </div>
+    </header>
+
+    <div class="adm-content">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+
+{% block scripts %}{% endblock %}
+
+<!-- Toast container -->
+<div id="adm-toast">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+    <div class="adm-toast-item adm-toast-item--{{ category }}" data-autohide>{{ message }}</div>
+    {% endfor %}
+  {% endwith %}
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    if (window.lucide) lucide.createIcons();
+
+    const btn  = document.getElementById('adminAvatarBtn');
+    const menu = document.getElementById('adminMenuDropdown');
+    if (btn && menu) {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        menu.classList.toggle('is-open');
+      });
+      document.addEventListener('click', () => menu.classList.remove('is-open'));
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') menu.classList.remove('is-open');
+      });
+    }
+
+    document.querySelectorAll('.adm-toast-item[data-autohide]').forEach(el => {
+      requestAnimationFrame(() => {
+        el.classList.add('is-visible');
+        setTimeout(() => {
+          el.classList.remove('is-visible');
+          setTimeout(() => el.remove(), 200);
+        }, 3000);
+      });
+    });
+  });
+</script>
+
+<script>
+  // Presence heartbeat (mirrors base_shell): keep the admin marked online while
+  // an admin tab is open, and flip to offline immediately on tab close.
+  (function presence() {
+    function beat() {
+      fetch("/api/track/heartbeat", { method: "POST", credentials: "same-origin", keepalive: true })
+        .catch(() => {});
+    }
+    beat();
+    setInterval(beat, 30000);
+    window.addEventListener("pagehide", function () {
+      if (navigator.sendBeacon) navigator.sendBeacon("/api/track/offline");
+    });
+  })();
+</script>
+</body>
+</html>

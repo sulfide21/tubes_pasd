@@ -1,0 +1,686 @@
+{% extends "base_shell.html" %}
+
+{% block title %}MyMusic – {{ song.title }}{% endblock %}
+
+{% block content %}
+<style>
+  /* ===== SONG DETAIL LAYOUT (spesifik halaman ini) ===== */
+
+  /* default warna kalau JS belum sempat ambil dari cover */
+  :root {
+    --bg-header-top: #3f3f3f;
+    --bg-header-bottom: #181818;
+  }
+
+  .song-detail-page {
+    min-height: calc(100vh - 90px);
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    background: radial-gradient(
+      circle at top left,
+      #b32627 0,
+      #121212 45%,
+      #000 100%
+    );
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .song-detail-header {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    gap: 24px;
+    padding: 32px 40px 28px;
+    background: linear-gradient(
+      180deg,
+      var(--bg-header-top),
+      var(--bg-header-bottom) 55%,
+      transparent 100%
+    );
+    overflow: hidden;
+  }
+
+  /* blur background dari cover */
+  .song-detail-header-bg {
+    position: absolute;
+    inset: -20px;
+    background-size: cover;
+    background-position: center;
+    filter: blur(40px);
+    transform: scale(1.1);
+    opacity: 0.9;
+    z-index: 0;
+  }
+
+  /* overlay gelap supaya teks kebaca */
+  .song-detail-header::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.35), #121212 80%);
+    z-index: 1;
+  }
+
+  .song-detail-header > .song-detail-cover,
+  .song-detail-header > .song-detail-info {
+    position: relative;
+    z-index: 2;
+  }
+
+  .song-detail-cover {
+    width: 230px;
+    height: 230px;
+    border-radius: 12px;
+    object-fit: cover;
+    box-shadow: 0 4px 60px rgba(0, 0, 0, 0.7);
+    flex-shrink: 0;
+  }
+
+  .song-detail-info {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .song-detail-badge {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    opacity: 0.8;
+  }
+
+  .song-detail-title {
+    font-size: 64px;
+    font-weight: 800;
+    line-height: 1.05;
+    margin: 4px 0;
+    word-break: break-word;
+  }
+
+  .song-detail-meta {
+    font-size: 14px;
+    opacity: 0.9;
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .song-detail-meta span.dot::before {
+    content: "•";
+    margin: 0 4px;
+    opacity: 0.8;
+  }
+
+  .song-detail-body {
+    flex: 1;
+    padding: 24px 40px 48px;
+    background: linear-gradient(to bottom, #121212, #000);
+  }
+
+  .song-detail-controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+    position: relative; /* buat menu add-to-playlist */
+  }
+
+  .song-detail-play {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: none;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  }
+
+  .song-detail-play:active {
+    transform: scale(0.97);
+  }
+
+  /* icon buttons: ❤  ↓  ··· */
+  .sdctl-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0;
+    text-decoration: none;
+    transition: color .15s, background .15s;
+  }
+
+  .sdctl-btn:hover {
+    color: var(--text-main);
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .sdctl-btn svg { width: 20px; height: 20px; }
+
+  .sdctl-heart.is-liked { color: #f87171; }
+  .sdctl-heart.is-liked svg { fill: #f87171; stroke: #f87171; }
+
+  /* TABEL SINGLE TRACK */
+  .song-detail-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+  }
+
+  .song-detail-table thead th {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    opacity: 0.7;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+    text-align: left;
+  }
+
+  .song-detail-table thead th.time-col {
+    text-align: right;
+    width: 60px;
+  }
+
+  .song-detail-table tbody td {
+    padding: 12px 0;
+    font-size: 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .song-detail-table tbody tr:hover {
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .song-detail-table td.index-col {
+    width: 32px;
+    text-align: right;
+    padding-right: 16px;
+    opacity: 0.7;
+  }
+
+  .song-detail-table td.time-col {
+    text-align: right;
+    opacity: 0.8;
+  }
+
+  .song-cell-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .song-cell-title {
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .song-cell-artist {
+    font-size: 12px;
+    opacity: 0.7;
+  }
+
+  /* MORE BY ARTIST */
+  .more-section {
+    margin-top: 32px;
+  }
+
+  .more-title {
+    font-size: 20px;
+    font-weight: 600;
+    margin-bottom: 16px;
+  }
+
+.more-grid {
+  display: grid;
+  /* lebar card fix kayak card di home, nggak ngembang 1fr lagi */
+  grid-template-columns: repeat(auto-fit, 160px);
+  gap: 16px;
+  justify-content: flex-start;
+}
+
+.more-card {
+  background: #181818;
+  padding: 10px;
+  border-radius: 8px;
+  transition: background 0.15s ease, transform 0.15s ease;
+  cursor: pointer;
+}
+
+
+  .more-card:hover {
+    background: #262626;
+    transform: translateY(-3px);
+  }
+
+.more-cover {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 6px;
+  margin-bottom: 8px;
+}
+
+  .more-name {
+    font-size: 14px;
+    font-weight: 500;
+    margin-bottom: 2px;
+    color: #fff;
+    
+  }
+
+  .more-artist {
+    font-size: 12px;
+    opacity: 0.7;
+    color: #fff;
+  }
+
+  @media (max-width: 768px) {
+    .song-detail-header {
+      flex-direction: column;
+      align-items: flex-start;
+      padding-inline: 20px;
+    }
+
+    .song-detail-cover {
+      width: 200px;
+      height: 200px;
+    }
+
+    .song-detail-body {
+      padding-inline: 20px;
+    }
+  }
+</style>
+
+
+
+  <!-- BODY -->
+  <div class="content-wrapper">
+    <div class="song-detail-page">
+      <!-- HEADER -->
+      <section class="song-detail-header">
+        <!-- blur background dari cover -->
+        <div
+          class="song-detail-header-bg"
+          style="background-image:url('{{ song.cover_url or url_for('static', filename='images/default_cover.jpg') }}');">
+        </div>
+
+        <img
+          src="{{ song.cover_url or url_for('static', filename='images/default_cover.jpg') }}"
+          alt="{{ song.title }} cover"
+          class="song-detail-cover"
+        />
+
+        <div class="song-detail-info">
+          <div class="song-detail-badge">Song Details</div>
+          <h1 class="song-detail-title">{{ song.title }}</h1>
+
+          <div class="song-detail-meta">
+            <span>{{ song.artist or 'Unknown artist' }}</span>
+            {% if song.year %}
+              <span class="dot"></span>
+              <span>{{ song.year }}</span>
+            {% endif %}
+            <span class="dot"></span>
+            <span>
+              1 song,
+              {{ minutes }}:{% if seconds < 10 %}0{% endif %}{{ seconds }}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- BODY -->
+      <section class="song-detail-body">
+        <div class="song-detail-controls">
+          <button class="song-detail-play" id="songDetailPlayBtn">▶</button>
+
+          <!-- heart / like -->
+          <button class="sdctl-btn sdctl-heart" id="sdLikeBtn" title="Like">
+            <i data-lucide="heart"></i>
+          </button>
+
+          <!-- download -->
+          <a class="sdctl-btn sdctl-download"
+             href="/api/songs/{{ song.id }}/download"
+             title="Download">
+            <i data-lucide="download"></i>
+          </a>
+
+          <!-- more options -->
+          <button class="sdctl-btn sdctl-more" id="sdMoreBtn" title="More options">
+            <i data-lucide="ellipsis"></i>
+          </button>
+        </div>
+
+        <!-- TABEL TRACK -->
+        <table class="song-detail-table">
+          <thead>
+            <tr>
+              <th style="width:40px;">#</th>
+              <th>Title</th>
+              <th class="time-col"><i data-lucide="clock-3" style="width:15px;height:15px;display:inline-block;vertical-align:middle;"></i></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="index-col">1</td>
+              <td>
+                <div class="song-cell-main">
+                  <span class="song-cell-title">{{ song.title }}</span>
+                  <span class="song-cell-artist">{{ song.artist or 'Unknown artist' }}</span>
+                </div>
+              </td>
+              <td class="time-col">
+                {{ minutes }}:{% if seconds < 10 %}0{% endif %}{{ seconds }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        {% if more_songs %}
+          <div class="more-section">
+            <div class="more-title">More by {{ song.artist }}</div>
+            <div class="more-grid">
+              {% for s in more_songs %}
+                <a href="{{ url_for('song_page', song_id=s.id) }}" data-shell-link>
+              <div class="more-card">
+                    <img
+                      src="{{ s.cover_url or url_for('static', filename='images/default_cover.jpg') }}"
+                      alt="{{ s.title }} cover"
+                      class="more-cover"
+                    />
+                    <div class="more-name">{{ s.title }}</div>
+                    <div class="more-artist">{{ s.artist }}</div>
+                  </div>
+                </a>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+
+{% endblock %}
+
+{% block body_extra %}
+<script data-page-init>
+  // Adaptive title font size based on character length
+  (function () {
+    const titleEl = document.querySelector('.song-detail-title');
+    if (!titleEl) return;
+    const len = titleEl.textContent.trim().length;
+    titleEl.style.fontSize = len <= 30 ? '64px' : len <= 50 ? '48px' : len <= 80 ? '36px' : '28px';
+  })();
+
+  // ==== TRACK OBJECT UNTUK GLOBAL AppPlayer ====
+  const currentTrack = {
+    id: {{ song.id }},
+    title: "{{ song.title|e }}",
+    artist: "{{ (song.artist or 'Unknown artist')|e }}",
+    audio_url: "{{ song.audio_url }}",
+    cover_url: "{{ song.cover_url or url_for('static', filename='images/default_cover.jpg') }}"
+  };
+
+  const detailPlayBtn = document.getElementById('songDetailPlayBtn');
+
+
+// Cari state player dari key apa pun yang prefix-nya "mymusic_player_state_v1"
+function getPlayerStateFromAnyKey() {
+  const BASE = 'mymusic_player_state_v1';
+
+  const userKey =
+    (window.MyMusic && window.MyMusic.userKey != null)
+      ? String(window.MyMusic.userKey)
+      : 'anon';
+
+  const keysToTry = [
+    BASE + '_' + userKey, // yang benar untuk user sekarang
+    BASE + '_anon',       // fallback
+    BASE                // legacy
+  ];
+
+  for (const key of keysToTry) {
+    const raw = localStorage.getItem(key);
+    if (!raw) continue;
+    try {
+      return JSON.parse(raw);
+    } catch (e) {
+      console.warn('Gagal parse player state:', e);
+      return null;
+    }
+  }
+  return null;
+}
+
+function isSameAsCurrentTrack() {
+  // cara paling stabil: cocokkan audio.src dulu
+  const audioEl = document.getElementById('globalAudio');
+  if (audioEl && audioEl.src) {
+    try {
+      const a = new URL(audioEl.src);
+      const b = new URL(currentTrack.audio_url, window.location.origin);
+      if (a.pathname === b.pathname) return true;
+    } catch (e) {
+      if (audioEl.src.includes(currentTrack.audio_url)) return true;
+    }
+  }
+
+  // fallback: cek state localStorage
+  const st = getPlayerStateFromAnyKey();
+  if (!st || !Array.isArray(st.tracks) || st.currentIndex == null) return false;
+
+  const t = st.tracks[st.currentIndex];
+  if (!t) return false;
+
+  return String(t.id) === String(currentTrack.id);
+}
+
+  function syncDetailPlayIcon() {
+    const audioEl = document.getElementById('globalAudio');
+    if (!audioEl || !detailPlayBtn) return;
+
+    if (!isSameAsCurrentTrack() || audioEl.paused) {
+      detailPlayBtn.textContent = '▶';
+    } else {
+      detailPlayBtn.textContent = '⏸';
+    }
+  }
+
+  if (detailPlayBtn && window.AppPlayer) {
+    detailPlayBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      const audioEl = document.getElementById('globalAudio');
+
+      if (isSameAsCurrentTrack() && audioEl && !audioEl.paused) {
+        AppPlayer.togglePlay();
+      } else {
+        AppPlayer.playSingle(currentTrack);
+      }
+    });
+
+    const audioEl = document.getElementById('globalAudio');
+    if (audioEl) {
+      audioEl.addEventListener('play',  syncDetailPlayIcon);
+      audioEl.addEventListener('pause', syncDetailPlayIcon);
+      audioEl.addEventListener('ended', syncDetailPlayIcon);
+      syncDetailPlayIcon();
+    }
+  }
+
+  // ==== DYNAMIC HEADER COLOR DARI COVER ====
+  function applySongHeaderColor() {
+    const img = document.querySelector('.song-detail-cover');
+    if (!img) return;
+
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = 1;
+    canvas.height = 1;
+
+    function setColorFromImage() {
+      try {
+        ctx.drawImage(img, 0, 0, 1, 1);
+        const data = ctx.getImageData(0, 0, 1, 1).data;
+        const r = data[0];
+        const g = data[1];
+        const b = data[2];
+
+        const topColor = `rgb(${r}, ${g}, ${b})`;
+        const bottomColor = `rgb(${Math.floor(r * 0.35)}, ${Math.floor(g * 0.35)}, ${Math.floor(b * 0.35)})`;
+
+        const root = document.documentElement;
+        root.style.setProperty('--bg-header-top', topColor);
+        root.style.setProperty('--bg-header-bottom', bottomColor);
+      } catch (e) {
+        console.warn('Gagal ambil warna dari cover song:', e);
+      }
+    }
+
+    if (img.complete) {
+      setColorFromImage();
+    } else {
+      img.addEventListener('load', setColorFromImage);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', applySongHeaderColor);
+
+  // ==== HEART (LIKE) BUTTON ====
+  (function setupLikeBtn() {
+    const likeBtn = document.getElementById('sdLikeBtn');
+    if (!likeBtn) return;
+    const songId = {{ song.id }};
+    let _liked = false;
+
+    fetch(`/api/songs/${songId}/liked`)
+      .then(r => r.json())
+      .then(d => {
+        _liked = !!d.liked;
+        likeBtn.classList.toggle('is-liked', _liked);
+      }).catch(() => {});
+
+    likeBtn.addEventListener('click', async () => {
+      try {
+        const r = await fetch(`/api/songs/${songId}/like`, { method: 'POST' });
+        const d = await r.json();
+        if (d.success) {
+          _liked = !!d.liked;
+          likeBtn.classList.toggle('is-liked', _liked);
+          window.showToast?.(_liked ? 'Added to liked songs' : 'Removed from liked songs', 'success');
+        }
+      } catch (_) {}
+    });
+  })();
+
+  // ==== MORE (···) BUTTON ====
+  (function setupMoreBtn() {
+    const moreBtn = document.getElementById('sdMoreBtn');
+    if (!moreBtn) return;
+    const songId = {{ song.id }};
+    const artistName = {{ (song.artist or '')|tojson }};
+
+    moreBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+
+      // build "Add to playlist" submenu from sidebar
+      const playlistItems = [];
+      document.querySelectorAll(
+        '#pinnedList .library-item[data-type="playlist"], #libraryList .library-item[data-type="playlist"]'
+      ).forEach(pli => {
+        const pid   = pli.dataset.playlistId;
+        const pname = pli.querySelector('.library-item__title')?.textContent?.trim() || 'Playlist';
+        playlistItems.push({
+          label: pname,
+          action: async () => {
+            try {
+              const resp = await fetch(`/playlist/${pid}/add-song/${songId}`, {
+                method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' }
+              });
+              const data = await resp.json().catch(() => ({}));
+              window.showToast?.(
+                (resp.ok && data.success !== false) ? `Added to ${pname}` : 'Could not add to playlist',
+                (resp.ok && data.success !== false) ? 'success' : 'error'
+              );
+            } catch (_) { window.showToast?.('Could not add to playlist', 'error'); }
+          },
+        });
+      });
+
+      // saved state for the save/remove item
+      let _saved = false;
+      let saveItem = null;
+
+      const items = [
+        {
+          type: 'item', label: 'Add to queue', icon: 'list-plus',
+          action: () => {
+            if (window.AppPlayer?.addToQueue) {
+              window.AppPlayer.addToQueue([currentTrack]);
+              window.showToast?.('Added to queue', 'success');
+            }
+          },
+        },
+        {
+          type: 'submenu', label: 'Add to playlist', icon: 'list-music',
+          items: playlistItems.length ? playlistItems : [{ label: 'No playlists yet', action: null }],
+        },
+        { type: 'separator' },
+        {
+          type: 'item', label: 'Save to library', icon: 'plus',
+          action: async () => {
+            try {
+              const r = await fetch(`/api/songs/${songId}/save`, { method: 'POST' });
+              const d = await r.json();
+              if (d.ok) {
+                window.showToast?.(d.saved ? 'Saved to library' : 'Removed from library', 'success');
+                window.loadSavedSongs?.();
+              }
+            } catch (_) {}
+          },
+          _isSaveItem: true,
+        },
+        { type: 'separator' },
+        {
+          type: 'item', label: 'Go to artist', icon: 'user',
+          action: () => {
+            const url = '/artist/' + encodeURIComponent(artistName);
+            window.shellNavigate ? window.shellNavigate(url) : (window.location.href = url);
+          },
+        },
+      ];
+
+      // update save item label based on current saved state
+      fetch(`/api/songs/${songId}/saved`)
+        .then(r => r.json())
+        .then(d => {
+          _saved = !!d.saved;
+          // patch the items label before opening — best effort
+          const si = items.find(x => x._isSaveItem);
+          if (si) {
+            si.label = _saved ? 'Remove from library' : 'Save to library';
+            si.icon  = _saved ? 'minus' : 'plus';
+          }
+        }).catch(() => {});
+
+      const rect = moreBtn.getBoundingClientRect();
+      window._cmShowCtxMenu?.(rect.left, rect.bottom + 4, items);
+    });
+  })();
+</script>
+{% endblock %}

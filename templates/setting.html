@@ -1,0 +1,461 @@
+{% extends "base_shell.html" %}
+
+{% block title %}Settings – MyMusic{% endblock %}
+
+{% block content %}
+<style>
+  .settings-root {
+    padding: 18px 22px 40px;
+    background: radial-gradient(circle at top, #3b1116, #121212 45%);
+    min-height: calc(100vh - 90px);
+  }
+
+  .settings-wrap {
+    max-width: 620px;
+    margin: 0 auto;
+  }
+
+  .settings-header {
+    margin-bottom: 28px;
+  }
+
+  .settings-header h1 {
+    font-size: 26px;
+    font-weight: 700;
+    margin: 0 0 4px;
+  }
+
+  .settings-header p {
+    font-size: 13px;
+    color: #b3b3b3;
+    margin: 0;
+  }
+
+  /* Card */
+  .s-card {
+    background: #181818;
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 16px;
+  }
+
+  .s-card-title {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #b3b3b3;
+    margin: 0 0 16px;
+  }
+
+  /* Fields */
+  .s-field {
+    margin-bottom: 14px;
+  }
+
+  .s-field:last-child {
+    margin-bottom: 0;
+  }
+
+  .s-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: #b3b3b3;
+    margin-bottom: 5px;
+    letter-spacing: .02em;
+  }
+
+  .s-input {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 6px;
+    border: 1px solid #2a2a2a;
+    background: #121212;
+    color: #fff;
+    font-size: 14px;
+    outline: none;
+    box-sizing: border-box;
+    transition: border-color .15s;
+  }
+
+  .s-input:focus {
+    border-color: rgba(255,255,255,.35);
+  }
+
+  .s-input[readonly] {
+    opacity: .55;
+    cursor: default;
+  }
+
+  textarea.s-input {
+    resize: vertical;
+    min-height: 72px;
+  }
+
+  .s-row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .s-save-row {
+    margin-top: 18px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .s-btn {
+    padding: 8px 20px;
+    border-radius: 999px;
+    border: none;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    background: #fff;
+    color: #000;
+    transition: opacity .15s;
+  }
+
+  .s-btn:hover { opacity: .88; }
+  .s-btn:disabled { opacity: .5; cursor: default; }
+
+  .s-btn--danger {
+    background: transparent;
+    color: #f87171;
+    border: 1px solid rgba(248,113,113,.5);
+    white-space: nowrap;
+  }
+
+  .s-btn--danger:hover { background: rgba(248,113,113,.08); opacity: 1; }
+
+  .s-btn--ghost {
+    background: transparent;
+    color: #b3b3b3;
+    border: 1px solid #2a2a2a;
+  }
+
+  .s-btn--ghost:hover { background: #2a2a2a; opacity: 1; }
+
+  .s-note {
+    font-size: 11px;
+    color: #6b6b6b;
+    margin: 6px 0 0;
+  }
+
+  /* Flash messages */
+  .s-flash {
+    font-size: 13px;
+    padding: 10px 14px;
+    border-radius: 6px;
+    margin-bottom: 16px;
+  }
+
+  .s-flash--error {
+    background: rgba(248,113,113,.12);
+    border: 1px solid rgba(248,113,113,.3);
+    color: #f87171;
+  }
+
+  .s-flash--ok {
+    background: rgba(74,222,128,.1);
+    border: 1px solid rgba(74,222,128,.25);
+    color: #4ade80;
+  }
+
+  /* Privacy rows */
+  .s-privacy-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(255,255,255,.06);
+  }
+
+  .s-privacy-row:last-child { border-bottom: none; }
+
+  .s-privacy-label { font-size: 13px; font-weight: 600; }
+  .s-privacy-sub   { font-size: 12px; color: #b3b3b3; margin-top: 2px; }
+
+  /* Divider */
+  .s-divider {
+    border: none;
+    border-top: 1px solid rgba(255,255,255,.06);
+    margin: 20px 0;
+  }
+
+  /* Delete modal inline */
+  .s-delete-modal {
+    display: none;
+    margin-top: 14px;
+    padding: 16px;
+    background: #1a0a0a;
+    border: 1px solid rgba(248,113,113,.25);
+    border-radius: 8px;
+  }
+
+  .s-delete-modal p {
+    font-size: 13px;
+    color: #f87171;
+    font-weight: 600;
+    margin: 0 0 12px;
+  }
+
+</style>
+
+<div class="settings-root">
+  <div class="settings-wrap">
+
+    <div class="settings-header">
+      <h1>Settings</h1>
+      <p>{{ current_user.display_name or "User" }} &middot; {{ current_user.email }}</p>
+    </div>
+
+    <!-- Flash messages -->
+    {% if request.args.get('error') == 'wrong_password' %}
+      <div class="s-flash s-flash--error">Incorrect current password.</div>
+    {% elif request.args.get('error') == 'too_short' %}
+      <div class="s-flash s-flash--error">New password must be at least 6 characters.</div>
+    {% elif request.args.get('error') == 'mismatch' %}
+      <div class="s-flash s-flash--error">New passwords do not match.</div>
+    {% elif request.args.get('success') %}
+      <div class="s-flash s-flash--ok">Changes saved successfully.</div>
+    {% endif %}
+
+    <!-- PROFILE CARD -->
+    <div class="s-card">
+      <div class="s-card-title">Profile</div>
+      <form method="POST" action="{{ url_for('settings_page') }}">
+        <input type="hidden" name="action" value="account">
+
+        <div class="s-field">
+          <label class="s-label">Display name</label>
+          <input class="s-input" type="text" name="display_name"
+                 value="{{ current_user.display_name or '' }}">
+        </div>
+
+        <div class="s-field">
+          <label class="s-label">Email</label>
+          <input class="s-input" type="email"
+                 value="{{ current_user.email }}" readonly>
+        </div>
+
+        <div class="s-field">
+          <label class="s-label">Bio</label>
+          <textarea class="s-input" name="bio"
+                    placeholder="Tell a little about yourself…">{{ current_user.bio or '' }}</textarea>
+        </div>
+
+        <div class="s-row-2">
+          <div class="s-field">
+            <label class="s-label">Gender</label>
+            <select class="s-input" name="gender">
+              <option value="" {% if not current_user.gender %}selected{% endif %}>Prefer not to say</option>
+              <option value="Man"    {% if current_user.gender == 'Man'    %}selected{% endif %}>Man</option>
+              <option value="Woman"  {% if current_user.gender == 'Woman'  %}selected{% endif %}>Woman</option>
+              <option value="Prefer not to say" {% if current_user.gender == 'Prefer not to say' %}selected{% endif %}>Prefer not to say</option>
+            </select>
+          </div>
+          <div class="s-field">
+            <label class="s-label">Birthday</label>
+            <input class="s-input" type="date" name="birthday"
+                   value="{{ current_user.birthday.isoformat() if current_user.birthday else '' }}">
+          </div>
+        </div>
+
+        <div class="s-field">
+          <label class="s-label">Member since</label>
+          <input class="s-input" type="text"
+                 value="{{ current_user.created_at.strftime('%B %d, %Y') if current_user.created_at else 'Unknown' }}"
+                 readonly>
+        </div>
+
+        <div class="s-save-row">
+          <button type="submit" class="s-btn">Save changes</button>
+          <span class="s-note">Display name updates across your profile and playlists.</span>
+        </div>
+      </form>
+    </div>
+
+    <!-- PASSWORD CARD -->
+    <div class="s-card">
+      <div class="s-card-title">Change Password</div>
+      <form method="POST" action="{{ url_for('settings_page') }}">
+        <input type="hidden" name="action" value="password">
+
+        <div class="s-field">
+          <label class="s-label">Current password</label>
+          <input class="s-input" type="password" name="current_password"
+                 autocomplete="current-password">
+        </div>
+
+        <div class="s-row-2">
+          <div class="s-field">
+            <label class="s-label">New password</label>
+            <input class="s-input" type="password" name="new_password"
+                   autocomplete="new-password">
+          </div>
+          <div class="s-field">
+            <label class="s-label">Confirm new password</label>
+            <input class="s-input" type="password" name="confirm_password"
+                   autocomplete="new-password">
+          </div>
+        </div>
+
+        <div class="s-save-row">
+          <button type="submit" class="s-btn">Update password</button>
+          <span class="s-note">Minimum 6 characters.</span>
+        </div>
+      </form>
+    </div>
+
+    <!-- PRIVACY CARD -->
+    <div class="s-card">
+      <div class="s-card-title">Privacy</div>
+
+      <div class="s-privacy-row">
+        <div>
+          <div class="s-privacy-label">Listening history</div>
+          <div class="s-privacy-sub">Remove all songs from your listening history.</div>
+        </div>
+        <button class="s-btn s-btn--ghost" id="btnClearHistory">Clear history</button>
+      </div>
+
+      <div class="s-privacy-row">
+        <div>
+          <div class="s-privacy-label">Liked songs</div>
+          <div class="s-privacy-sub">Remove all likes from every song.</div>
+        </div>
+        <button class="s-btn s-btn--ghost" id="btnUnlikeAll">Unlike all</button>
+      </div>
+
+      <div class="s-privacy-row">
+        <div>
+          <div class="s-privacy-label">Delete account</div>
+          <div class="s-privacy-sub">
+            Permanently removes your account, playlists, and folders.
+            Listening history and logs are kept.
+          </div>
+        </div>
+        <button class="s-btn s-btn--danger" id="btnDeleteAccount">Delete account</button>
+      </div>
+
+      <div class="s-delete-modal" id="deleteAccountModal">
+        <p>This cannot be undone. Enter your password to confirm.</p>
+        <input id="deleteAccountPassword" type="password" class="s-input"
+               placeholder="Your current password"
+               style="margin-bottom:10px;">
+        <p id="deleteAccountError"
+           style="display:none;font-size:12px;color:#f87171;margin:0 0 10px;font-weight:400;"></p>
+        <div style="display:flex;gap:8px;">
+          <button id="btnConfirmDelete" class="s-btn s-btn--danger">Yes, delete my account</button>
+          <button id="btnCancelDelete"  class="s-btn s-btn--ghost">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block body_extra %}
+<script data-page-init>
+  // clear history
+  document.getElementById("btnClearHistory")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    if (!confirm("Clear all listening history? This cannot be undone.")) return;
+    btn.disabled = true;
+    btn.textContent = "Clearing…";
+    try {
+      const r = await fetch("/api/history/clear", { method: "POST", credentials: "same-origin" });
+      const d = await r.json();
+      btn.textContent = d.ok ? "Cleared" : "Error";
+      if (d.ok && window.showToast) window.showToast('Listening history cleared', 'info');
+      if (!d.ok) btn.disabled = false;
+    } catch {
+      btn.textContent = "Error";
+      btn.disabled = false;
+    }
+  });
+
+  // unlike all
+  document.getElementById("btnUnlikeAll")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    if (!confirm("Unlike all songs? This cannot be undone.")) return;
+    btn.disabled = true;
+    btn.textContent = "Removing…";
+    try {
+      const r = await fetch("/api/songs/unlike-all", { method: "POST", credentials: "same-origin" });
+      const d = await r.json();
+      if (d.ok) {
+        btn.textContent = "Done";
+        if (window.showToast) window.showToast('All songs unliked', 'info');
+        const info = window.AppPlayer?.getCurrentInfo();
+        if (info?.id) {
+          window.dispatchEvent(new CustomEvent("like-state-changed", {
+            detail: { songId: info.id, liked: false }
+          }));
+        }
+      } else {
+        btn.textContent = "Error";
+        btn.disabled = false;
+      }
+    } catch {
+      btn.textContent = "Error";
+      btn.disabled = false;
+    }
+  });
+
+  // delete account modal
+  const deleteModal    = document.getElementById("deleteAccountModal");
+  const deletePassInput = document.getElementById("deleteAccountPassword");
+  const deleteError    = document.getElementById("deleteAccountError");
+
+  document.getElementById("btnDeleteAccount")?.addEventListener("click", () => {
+    deleteModal.style.display = "block";
+    deletePassInput.value = "";
+    deleteError.style.display = "none";
+    deletePassInput.focus();
+  });
+
+  document.getElementById("btnCancelDelete")?.addEventListener("click", () => {
+    deleteModal.style.display = "none";
+  });
+
+  document.getElementById("btnConfirmDelete")?.addEventListener("click", async () => {
+    const btn = document.getElementById("btnConfirmDelete");
+    const password = deletePassInput.value;
+    if (!password) {
+      deleteError.textContent = "Please enter your password.";
+      deleteError.style.display = "block";
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = "Deleting…";
+    deleteError.style.display = "none";
+    try {
+      const r = await fetch("/api/user/delete-account", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const d = await r.json();
+      if (d.ok) {
+        window.location.href = "/login";
+      } else {
+        deleteError.textContent = d.error || "Something went wrong.";
+        deleteError.style.display = "block";
+        btn.disabled = false;
+        btn.textContent = "Yes, delete my account";
+      }
+    } catch {
+      deleteError.textContent = "Network error. Please try again.";
+      deleteError.style.display = "block";
+      btn.disabled = false;
+      btn.textContent = "Yes, delete my account";
+    }
+  });
+</script>
+{% endblock %}

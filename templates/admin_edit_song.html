@@ -1,0 +1,153 @@
+{% extends "base_admin.html" %}
+
+{% block title %}Edit Song{% endblock %}
+{% block active_nav %}songs{% endblock %}
+{% block page_title %}Edit Song{% endblock %}
+{% block page_badge %}<span class="adm-badge">{{ song.title | truncate(30, true, '…') }}</span>{% endblock %}
+
+{% block styles %}
+<style>
+  .form-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 640px);
+    justify-content: center;
+  }
+  .error-list {
+    max-width: 640px;
+    margin: 0 auto;
+    font-size: 12px;
+    color: #fca5a5;
+    padding: 10px 14px;
+    background: rgba(248,113,113,.08);
+    border-radius: 8px;
+    border: 1px solid rgba(248,113,113,.2);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+  <!-- PAGE HEADER -->
+  <div style="max-width:640px; margin:0 auto; text-align:center; padding-bottom:4px;">
+    <h1 class="page-title">Edit Song Data</h1>
+    <p class="page-subtitle">Update song info. Changes appear immediately in the user view.</p>
+  </div>
+
+  {% if errors %}
+  <ul class="error-list">
+    {% for e in errors %}<li>{{ e }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+
+  <section class="form-layout">
+    <form class="form-card" method="POST"
+          action="{{ url_for('admin_edit_song', song_id=song.id) }}">
+
+      <h2 class="form-card-title">Song information</h2>
+
+      {% set total_seconds = (song.duration_ms or 0) // 1000 %}
+      {% set mins = total_seconds // 60 %}
+      {% set secs = total_seconds % 60 %}
+      {% set duration_str = mins ~ ':' ~ ('0' if secs < 10 else '') ~ secs %}
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="song-id">Song ID</label>
+          <input id="song-id" type="text" value="S{{ '%03d' % song.id }}" readonly>
+          <span class="hint">ID is not editable.</span>
+        </div>
+        <div class="form-group">
+          <label for="song-title">Title</label>
+          <input id="song-title" name="title" type="text" value="{{ song.title }}">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="song-artist">Artist</label>
+          <input id="song-artist" name="artist" type="text" value="{{ song.artist }}">
+        </div>
+        <div class="form-group">
+          <label for="song-album">Album</label>
+          <input id="song-album" name="album" type="text" value="{{ song.album or '' }}">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="song-genre">Genre</label>
+          {% set g = song.genre or '' %}
+          {% set known_genres = ['EDM', 'Pop', 'Rock', 'Hip-Hop', 'Jazz', 'Classical', 'Metal'] %}
+          {% set is_custom = g != '' and g not in known_genres %}
+          <select id="song-genre" name="genre">
+            <option value="">—</option>
+            <option value="EDM"       {{ 'selected' if g == 'EDM' }}>EDM</option>
+            <option value="Pop"       {{ 'selected' if g == 'Pop' }}>Pop</option>
+            <option value="Rock"      {{ 'selected' if g == 'Rock' }}>Rock</option>
+            <option value="Hip-Hop"   {{ 'selected' if g == 'Hip-Hop' }}>Hip-Hop</option>
+            <option value="Jazz"      {{ 'selected' if g == 'Jazz' }}>Jazz</option>
+            <option value="Classical" {{ 'selected' if g == 'Classical' }}>Classical</option>
+            <option value="Metal"     {{ 'selected' if g == 'Metal' }}>Metal</option>
+            <option value="Other"     {{ 'selected' if g == 'Other' or is_custom }}>Other</option>
+          </select>
+          <input id="song-genre-custom" name="genre_custom" type="text"
+                 placeholder="Type a custom genre"
+                 value="{{ g if is_custom else '' }}"
+                 style="{{ '' if is_custom else 'display:none;' }} margin-top:8px;">
+          <script>
+            (function () {
+              var sel = document.getElementById('song-genre');
+              var custom = document.getElementById('song-genre-custom');
+              if (!sel || !custom) return;
+              function toggle() {
+                var isOther = sel.value === 'Other';
+                custom.style.display = isOther ? '' : 'none';
+                if (!isOther) custom.value = '';
+              }
+              sel.addEventListener('change', toggle);
+            })();
+          </script>
+        </div>
+        <div class="form-group">
+          <label for="song-year">Year</label>
+          <input id="song-year" name="year" type="number" value="{{ song.year or '' }}">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="song-duration">Duration (mm:ss)</label>
+          <input id="song-duration" name="duration" type="text"
+                 value="{{ duration_str if song.duration_ms else '' }}">
+        </div>
+        <div class="form-group">
+          <label for="song-file">Audio source / file path</label>
+          <input id="song-file" name="audio_url" type="text" value="{{ song.audio_url or '' }}">
+          <span class="hint">e.g. /audio/filename.mp3 — leave blank to keep current.</span>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="song-cover">Cover image path / URL</label>
+          <input id="song-cover" name="cover_url" type="text" value="{{ song.cover_url or '' }}">
+        </div>
+        <div class="form-group"></div>
+      </div>
+
+      <div class="form-group">
+        <label for="song-desc">Description / notes</label>
+        <textarea id="song-desc" name="description">{{ song.description or '' }}</textarea>
+      </div>
+
+      <div class="form-group">
+        <label for="song-lyrics">Lyrics <span style="font-weight:400;color:#6a6a6a;">(auto-filled or manual)</span></label>
+        <textarea id="song-lyrics" name="lyrics" rows="10">{{ song.lyrics or '' }}</textarea>
+      </div>
+
+      <div class="form-actions">
+        <a href="{{ url_for('admin_view_all_song') }}" class="btn-secondary">Cancel</a>
+        <button type="submit" class="btn-primary">Update Song</button>
+      </div>
+    </form>
+  </section>
+{% endblock %}

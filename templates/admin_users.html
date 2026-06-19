@@ -1,0 +1,344 @@
+{% extends "base_admin.html" %}
+
+{% block title %}Users{% endblock %}
+{% block active_nav %}users{% endblock %}
+{% block page_title %}Users{% endblock %}
+{% block page_badge %}<span class="adm-badge">Management</span>{% endblock %}
+
+{% block styles %}
+<style>
+  .content-inner {
+    max-width: 1200px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .user-cell { display: flex; align-items: center; gap: 8px; }
+  .user-name  { font-weight: 500; font-size: 12px; }
+  .user-email { font-size: 11px; color: var(--text-muted); }
+  .avatar-small {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #222;
+    border: 1px solid var(--border-subtle);
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  /* filter bar + table — same language as Songs / Artists pages */
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .filter-input {
+    flex: 1;
+    min-width: 200px;
+    background: #0b0b0b;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    padding: 7px 12px;
+    font-size: 12px;
+    color: var(--text-main);
+    outline: none;
+    font-family: inherit;
+  }
+  .filter-input:focus { border-color: rgba(255,255,255,.3); }
+  .filter-select {
+    min-width: 170px;
+    background: #0b0b0b;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    padding: 7px 10px;
+    font-size: 12px;
+    color: var(--text-main);
+    outline: none;
+    font-family: inherit;
+  }
+  .btn-small-ghost {
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-main);
+    border: 1px solid var(--border-subtle);
+    padding: 6px 12px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .table-card {
+    background: var(--bg-card);
+    border-radius: 10px;
+    border: 1px solid var(--border-subtle);
+    padding: 14px;
+    overflow-x: auto;
+  }
+  .table-card table { font-size: 12px; }
+  .pagination {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .page-btn {
+    background: transparent;
+    border: 1px solid var(--border-subtle);
+    color: var(--text-muted);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background .15s, color .15s;
+  }
+  .page-btn:hover:not(:disabled) { background: rgba(255,255,255,.06); color: var(--text-main); }
+  .page-btn.is-active { background: rgba(255,255,255,.1); color: var(--text-main); border-color: rgba(255,255,255,.3); }
+  .page-btn:disabled { opacity: .3; cursor: default; }
+  .page-info { font-size: 12px; color: var(--text-muted); margin-left: 8px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="content-inner">
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div class="page-title-block">
+      <h1 class="page-title">Users</h1>
+      <p class="page-subtitle">All registered accounts and their activity.</p>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <section class="stats-grid">
+    <article class="stat-card">
+      <span class="stat-label">Total Users</span>
+      <span class="stat-value">{{ total_users }}</span>
+      <span class="stat-footer">All registered accounts</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Online Now</span>
+      <span class="stat-value {% if active_count > 0 %}stat-value--ok{% endif %}">{{ active_count }}</span>
+      <span class="stat-footer">Tabs open right now</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">New (30d)</span>
+      <span class="stat-value">{{ new_this_month }}</span>
+      <span class="stat-footer">Registered in last 30 days</span>
+    </article>
+  </section>
+
+  <!-- FILTER BAR -->
+  <div class="filter-bar">
+    <input id="userSearch" class="filter-input" placeholder="Search name or email…" autocomplete="off">
+    <select id="userSort" class="filter-select">
+      <option value="joined_desc">Sort: Newest Joined</option>
+      <option value="joined_asc">Sort: Oldest Joined</option>
+      <option value="name_asc">Sort: Name (A–Z)</option>
+      <option value="name_desc">Sort: Name (Z–A)</option>
+      <option value="plays_desc">Sort: Plays (Most)</option>
+      <option value="plays_asc">Sort: Plays (Fewest)</option>
+      <option value="playlists_desc">Sort: Playlists (Most)</option>
+      <option value="playlists_asc">Sort: Playlists (Fewest)</option>
+    </select>
+    <button id="btnResetUser" type="button" class="btn-small-ghost">Reset</button>
+  </div>
+
+  <!-- USER TABLE -->
+  <section class="table-card">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:36px;">#</th>
+          <th>User</th>
+          <th style="width:70px;">Role</th>
+          <th style="width:90px;">Joined</th>
+          <th style="width:90px;">Last Login</th>
+          <th style="width:60px;">Plays</th>
+          <th style="width:70px;">Playlists</th>
+          <th style="width:80px;">Status</th>
+        </tr>
+      </thead>
+      <tbody id="userTableBody">
+        {% for s in user_stats %}
+        {% set u = s.user %}
+        <tr class="user-row"
+            data-name="{{ u.display_name|lower }}"
+            data-email="{{ u.email|lower }}"
+            data-joined="{{ u.created_at.strftime('%Y-%m-%d %H:%M:%S') if u.created_at else '' }}"
+            data-plays="{{ s.play_count }}"
+            data-playlists="{{ s.playlist_count }}">
+          <td class="row-num" style="color:var(--text-muted);">{{ loop.index }}</td>
+          <td>
+            <div class="user-cell">
+              <div class="avatar-small">{{ (u.display_name or 'U')[0]|upper }}</div>
+              <div>
+                <div class="user-name">{{ u.display_name }}</div>
+                <div class="user-email">{{ u.email }}</div>
+              </div>
+            </div>
+          </td>
+          <td>
+            {% if u.role == 'admin' %}
+              <span class="badge badge--orange">admin</span>
+            {% else %}
+              <span class="badge">user</span>
+            {% endif %}
+          </td>
+          <td style="color:var(--text-muted); font-size:11px;">
+            {% if u.created_at %}{{ u.created_at.strftime('%d %b %Y') }}{% else %}—{% endif %}
+          </td>
+          <td style="color:var(--text-muted); font-size:11px;">
+            {% if u.last_login %}{{ u.last_login.strftime('%d %b %Y') }}{% else %}<span>Never</span>{% endif %}
+          </td>
+          <td>{{ s.play_count }}</td>
+          <td>{{ s.playlist_count }}</td>
+          <td>
+            {% if s.is_online %}
+              <span class="badge badge--green">● Online</span>
+            {% else %}
+              <span class="badge badge--gray">Offline</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr id="emptyRow"><td colspan="8" style="color:var(--text-muted);padding:16px 10px;">No users yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div id="userPagination" class="pagination"></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function mergeSort(arr, compare) {
+    if (arr.length <= 1) return arr.slice();
+    const mid = Math.floor(arr.length / 2);
+    const left = mergeSort(arr.slice(0, mid), compare);
+    const right = mergeSort(arr.slice(mid), compare);
+    let i = 0, j = 0;
+    const out = [];
+    while (i < left.length && j < right.length) {
+      if (compare(left[i], right[j]) <= 0) out.push(left[i++]);
+      else out.push(right[j++]);
+    }
+    while (i < left.length) out.push(left[i++]);
+    while (j < right.length) out.push(right[j++]);
+    return out;
+  }
+
+  const PAGE_SIZE = 15;
+  let currentPage = 1;
+  let filteredRows = [];
+  let userRows = [];
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const input        = document.getElementById('userSearch');
+    const sortEl       = document.getElementById('userSort');
+    const resetBtn     = document.getElementById('btnResetUser');
+    const tbody        = document.getElementById('userTableBody');
+    const paginationEl = document.getElementById('userPagination');
+    if (!tbody) return;
+
+    userRows = Array.from(tbody.querySelectorAll('tr.user-row'));
+
+    let noResultsRow = document.getElementById('noResultsRow');
+    if (!noResultsRow) {
+      noResultsRow = document.createElement('tr');
+      noResultsRow.id = 'noResultsRow';
+      noResultsRow.style.display = 'none';
+      noResultsRow.innerHTML = '<td colspan="8" style="text-align:center;padding:20px;color:var(--text-muted);">No users found.</td>';
+      tbody.appendChild(noResultsRow);
+    }
+
+    const norm = s => String(s || '').toLowerCase().trim();
+
+    function applyFilter() {
+      const q = norm(input?.value);
+      filteredRows = userRows.filter(row =>
+        !q || (row.dataset.name || '').includes(q) || (row.dataset.email || '').includes(q));
+      renderPage(1);
+    }
+
+    function renderPage(page) {
+      currentPage = page;
+      const start = (page - 1) * PAGE_SIZE;
+      const end   = start + PAGE_SIZE;
+      userRows.forEach(r => r.style.display = 'none');
+      filteredRows.slice(start, end).forEach((r, i) => {
+        r.style.display = '';
+        const num = r.querySelector('.row-num');
+        if (num) num.textContent = start + i + 1;   // renumber after sort/filter
+      });
+      noResultsRow.style.display = filteredRows.length === 0 ? '' : 'none';
+      renderPagination();
+    }
+
+    function renderPagination() {
+      if (!paginationEl) return;
+      const total = Math.ceil(filteredRows.length / PAGE_SIZE);
+      if (total <= 1) { paginationEl.innerHTML = ''; return; }
+
+      const winStart = Math.max(1, currentPage - 2);
+      const winEnd   = Math.min(total, winStart + 4);
+      let html = '';
+      html += `<button class="page-btn" ${currentPage===1?'disabled':''} data-page="${currentPage-1}">&larr;</button>`;
+      for (let i = winStart; i <= winEnd; i++) {
+        html += `<button class="page-btn${i===currentPage?' is-active':''}" data-page="${i}">${i}</button>`;
+      }
+      html += `<button class="page-btn" ${currentPage===total?'disabled':''} data-page="${currentPage+1}">&rarr;</button>`;
+      const showStart = (currentPage - 1) * PAGE_SIZE + 1;
+      const showEnd   = Math.min(currentPage * PAGE_SIZE, filteredRows.length);
+      html += `<span class="page-info">${showStart}–${showEnd} of ${filteredRows.length}</span>`;
+      paginationEl.innerHTML = html;
+      paginationEl.querySelectorAll('.page-btn[data-page]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = parseInt(btn.dataset.page);
+          if (p >= 1 && p <= total) renderPage(p);
+        });
+      });
+    }
+
+    function applySort() {
+      const mode = sortEl.value;
+      const numAttr = (r, a) => parseInt(r.dataset[a] || '0', 10);
+      userRows = mergeSort(userRows, (a, b) => {
+        const aName = a.dataset.name || '', bName = b.dataset.name || '';
+        const aJoin = a.dataset.joined || '', bJoin = b.dataset.joined || '';
+        if (mode === 'joined_desc')    return bJoin.localeCompare(aJoin);
+        if (mode === 'joined_asc')     return aJoin.localeCompare(bJoin);
+        if (mode === 'name_asc')       return aName.localeCompare(bName);
+        if (mode === 'name_desc')      return bName.localeCompare(aName);
+        if (mode === 'plays_desc')     return numAttr(b,'plays') - numAttr(a,'plays');
+        if (mode === 'plays_asc')      return numAttr(a,'plays') - numAttr(b,'plays');
+        if (mode === 'playlists_desc') return numAttr(b,'playlists') - numAttr(a,'playlists');
+        if (mode === 'playlists_asc')  return numAttr(a,'playlists') - numAttr(b,'playlists');
+        return 0;
+      });
+      userRows.forEach(r => tbody.appendChild(r));
+      tbody.appendChild(noResultsRow);
+      applyFilter();
+    }
+
+    input?.addEventListener('input', applyFilter);
+    sortEl?.addEventListener('change', applySort);
+    resetBtn?.addEventListener('click', () => {
+      if (input) input.value = '';
+      if (sortEl) sortEl.value = 'joined_desc';
+      applySort();
+      input?.focus();
+    });
+
+    applySort();
+  });
+</script>
+{% endblock %}
+</content>

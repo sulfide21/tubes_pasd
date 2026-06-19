@@ -1,0 +1,1429 @@
+{% extends "base_shell.html" %}
+
+{% block title %}{{ playlist_name }} – MyMusic{% endblock %}
+
+{% block content %}
+<style>
+  /* ============================================================
+     PLAYLIST PAGE — full visual refresh (2026-06-08)
+     Class names preserved for the page-init JS hooks.
+     ============================================================ */
+
+  .song-detail-page {
+    min-height: calc(100vh - 90px);
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    background: #0c0c0c;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .playlist-scroll {
+    flex: 1;
+    overflow-y: auto;
+    background-color: #0c0c0c;
+  }
+
+  /* ---------- HEADER ---------- */
+  .playlist-header-wrapper {
+    position: relative;
+    padding: 56px 40px 28px;
+    overflow: hidden;
+  }
+
+  /* tinted wash pulled toward the page; sits under content */
+  .playlist-header-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    filter: blur(60px) saturate(1.4);
+    transform: scale(1.4);
+    opacity: 0.55;
+    z-index: 0;
+  }
+
+  .playlist-header-wrapper::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom,
+                rgba(12,12,12,0.10) 0%,
+                rgba(12,12,12,0.55) 55%,
+                #0c0c0c 100%);
+    z-index: 1;
+  }
+
+  .playlist-header {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: flex-end;
+    gap: 28px;
+  }
+
+  .playlist-cover {
+    width: 220px;
+    height: 220px;
+    border-radius: 8px;
+    background: #282828;
+    box-shadow: 0 16px 44px rgba(0, 0, 0, 0.7);
+    flex-shrink: 0;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .playlist-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 8px;
+    display: block;
+  }
+
+  .playlist-cover-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: #fff;
+    background: rgba(0, 0, 0, 0);
+    opacity: 0;
+    transition: opacity 0.15s ease, background 0.15s ease;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  .playlist-cover:hover .playlist-cover-overlay {
+    opacity: 1;
+    background: rgba(0, 0, 0, 0.55);
+  }
+
+  .playlist-cover-icon { line-height: 0; }
+  .playlist-cover-text { font-size: 13px; font-weight: 600; }
+
+  .playlist-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-bottom: 6px;
+    min-width: 0;
+  }
+
+  .playlist-meta-top {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: #fff;
+  }
+
+  .playlist-title {
+    font-size: clamp(34px, 6.5vw, 84px);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.04em;
+    color: #fff;
+    margin: 2px 0;
+    word-break: break-word;
+  }
+
+  .playlist-meta-bottom {
+    font-size: 13.5px;
+    color: #fff;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .playlist-meta-bottom .pl-owner {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+  }
+  .playlist-meta-bottom .pl-owner-avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #444;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+    overflow: hidden;
+  }
+  .playlist-meta-bottom .pl-muted { color: rgba(255,255,255,0.72); font-weight: 400; }
+
+  .playlist-meta-bottom span.dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background-color: rgba(255,255,255,0.72);
+    display: inline-block;
+  }
+
+  /* ---------- CONTROL BAR ---------- */
+  .detail-controls-wrapper {
+    position: relative;
+    background: linear-gradient(to bottom, rgba(12,12,12,0.6), #0c0c0c 60%);
+  }
+
+  .detail-controls {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 20px 40px 14px;
+  }
+
+  .detail-play-btn,
+  .play-btn {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: none;
+    background-color: var(--accent);
+    color: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    transition: transform .12s ease, background .12s ease;
+    flex-shrink: 0;
+  }
+  .play-btn:hover { transform: scale(1.05); background: var(--accent); filter: brightness(1.08); }
+  .play-btn:active { transform: scale(0.98); }
+  .play-btn svg { width: 24px; height: 24px; }
+  .play-btn .ic-pause { display: none; }
+  .play-btn.is-playing .ic-play { display: none; }
+  .play-btn.is-playing .ic-pause { display: block; }
+
+  /* icon buttons in controls bar */
+  .plctl-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0;
+    transition: color .15s, transform .12s;
+  }
+  .plctl-btn:hover { color: var(--text-main); transform: scale(1.08); }
+  .plctl-btn svg { width: 24px; height: 24px; }
+
+  .detail-view-toggle {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 999px;
+    padding: 3px;
+  }
+  .detail-view-toggle > span { display: none; }   /* old "|" divider, hidden */
+  .detail-view-toggle button {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 6px 16px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    transition: background .15s, color .15s;
+  }
+  .detail-view-toggle button:hover { color: var(--text-main); }
+  .detail-view-toggle button.active {
+    color: #000;
+    background: #fff;
+  }
+
+  /* compact mode */
+  .song-detail-page.is-compact .song-cell-cover { display: none; }
+  .song-detail-page.is-compact .playlist-table tbody td { padding: 7px 8px; }
+  .song-detail-page.is-compact .song-cell-artist { display: none; }
+
+  /* ---------- CONTENT ---------- */
+  .playlist-content-wrapper {
+    background: #0c0c0c;
+    padding: 8px 32px 48px;
+  }
+
+  .playlist-content-inner { max-width: none; margin: 0; }
+
+  .playlist-empty {
+    margin-top: 32px;
+    font-size: 22px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .playlist-empty-sub {
+    margin-top: 8px;
+    font-size: 14px;
+    color: var(--text-muted);
+  }
+
+  /* ---------- TABLE ---------- */
+  .playlist-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .playlist-table thead th {
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    font-weight: 500;
+    padding: 6px 8px 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.10);
+    text-align: left;
+    position: sticky;
+    top: 0;
+  }
+  .playlist-table thead th.time-col { text-align: right; width: 80px; }
+  .playlist-table thead th.actions-col { width: 48px; }
+
+  .playlist-table tbody td {
+    padding: 8px;
+    font-size: 14px;
+    border-bottom: none;
+    color: var(--text-muted);
+  }
+
+  .playlist-table tbody tr {
+    border-radius: 6px;
+    transition: background .12s;
+  }
+  .playlist-table tbody tr:hover { background: rgba(255, 255, 255, 0.07); }
+
+  /* round the row corners (border-collapse safe via first/last cell) */
+  .playlist-table tbody td:first-child { border-radius: 6px 0 0 6px; }
+  .playlist-table tbody td:last-child  { border-radius: 0 6px 6px 0; }
+
+  .playlist-table td.index-col {
+    width: 44px;
+    text-align: right;
+    padding-right: 14px;
+    color: var(--text-muted);
+    position: relative;
+  }
+  .playlist-table td.index-col .row-num { font-size: 15px; font-variant-numeric: tabular-nums; }
+  .playlist-table td.index-col .row-play-btn {
+    display: none;
+    background: none;
+    border: none;
+    color: #fff;
+    cursor: pointer;
+    padding: 0;
+    line-height: 0;
+  }
+  /* hover swaps number → play triangle */
+  .playlist-table tbody tr:hover .index-col .row-num { display: none; }
+  .playlist-table tbody tr:hover .index-col .row-play-btn { display: inline-flex; }
+
+  .playlist-table td.time-col {
+    text-align: right;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .playlist-table th.actions-col,
+  .playlist-table td.actions-col { width: 48px; text-align: right; }
+
+  /* now-playing row */
+  .playlist-table tbody tr.is-playing .song-cell-title,
+  .playlist-table tbody tr.is-playing .index-col .row-num { color: var(--accent); }
+  .playlist-table tbody tr.is-playing .index-col .row-num { display: inline; }
+  .playlist-table tbody tr.is-playing:hover .index-col .row-num { display: none; }
+
+  /* duplicate-add flash */
+  .playlist-row-highlight { animation: plRowFlash 0.6s ease; }
+  @keyframes plRowFlash {
+    0%, 100% { background: transparent; }
+    35%      { background: rgba(110, 217, 137, 0.22); }
+  }
+
+  /* ---------- SONG CELL ---------- */
+  .song-cell-layout { display: flex; align-items: center; gap: 14px; }
+  .song-cell-cover {
+    width: 42px;
+    height: 42px;
+    border-radius: 4px;
+    background-size: cover;
+    background-position: center;
+    background-color: #333;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  }
+  .song-cell-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .song-cell-title {
+    font-size: 15px;
+    font-weight: 500;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .song-cell-artist {
+    font-size: 13px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ---------- REMOVE (hover-only) ---------- */
+  .playlist-remove-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity .12s, color .12s, background .12s;
+  }
+  .playlist-table tbody tr:hover .playlist-remove-btn { opacity: 1; }
+  .playlist-remove-btn:hover { color: #fff; background: rgba(255,255,255,0.12); }
+
+  /* ---------- RECOMMENDED ---------- */
+  .playlist-divider {
+    margin: 36px 0 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  }
+
+  .playlist-recommend { margin-top: 4px; }
+
+  .playlist-recommend-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .playlist-recommend-title { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
+  .playlist-recommend-sub { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+  .playlist-recommend-link { font-size: 13px; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+
+  .playlist-recommend-list { display: flex; flex-direction: column; gap: 2px; }
+
+  .playlist-recommend-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    transition: background .12s;
+  }
+  .playlist-recommend-item:hover { background: rgba(255,255,255,0.06); }
+
+  .playlist-recommend-main { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .playlist-recommend-cover {
+    width: 50px;
+    height: 50px;
+    border-radius: 5px;
+    background: #333;
+    flex-shrink: 0;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  }
+  .playlist-recommend-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .playlist-recommend-song {
+    font-size: 15px; font-weight: 500; color: #fff;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .playlist-recommend-artist {
+    font-size: 13px; color: var(--text-muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .playlist-recommend-add {
+    border-radius: 999px;
+    padding: 7px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: transparent;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform .12s, border-color .12s, background .12s, color .12s;
+  }
+  .playlist-recommend-add:hover { transform: scale(1.04); border-color: #fff; }
+  .playlist-recommend-add:disabled { opacity: 0.6; cursor: default; transform: none; }
+
+  /* ---------- RESPONSIVE ---------- */
+  @media (max-width: 768px) {
+    .playlist-header-wrapper { padding: 32px 20px 24px; }
+    .detail-controls, .playlist-content-wrapper { padding-inline: 16px; }
+    .playlist-header { flex-direction: column; align-items: flex-start; gap: 18px; }
+    .playlist-cover { width: 168px; height: 168px; }
+  }
+</style>
+
+
+  <!-- WRAPPER PLAYLIST -->
+  <div class="content-wrapper">
+    <div class="song-detail-page">
+      <div class="playlist-scroll">
+
+        <!-- HEADER PLAYLIST -->
+{% set header_cover = cover_url
+    or url_for('serve_cover', filename='default_cover.png') %}
+
+<div class="playlist-header-wrapper">
+  <div
+    class="playlist-header-bg"
+    style="background-image: linear-gradient(
+              135deg,
+              rgba(255,255,255,0.08),
+              rgba(0,0,0,0.9)
+            ),
+            url('{{ header_cover }}');">
+  </div>
+
+  <div class="playlist-header">
+    <div class="playlist-cover">
+      <img
+        id="playlist-cover-img"
+        src="{{ header_cover }}"
+        alt="{{ playlist_name }}"
+      />
+
+      <!-- overlay yang diklik user -->
+      <div class="playlist-cover-overlay" id="playlistCoverOverlay">
+        <div class="playlist-cover-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>
+        </div>
+        <div class="playlist-cover-text">Change cover</div>
+      </div>
+
+      <!-- form upload, disembunyiin tapi TIDAK display:none -->
+      <form
+        id="playlistCoverForm"
+        action="{{ url_for('upload_playlist_cover_by_id', playlist_id=playlist.id) }}"
+        method="post"
+        enctype="multipart/form-data"
+        style="position:absolute; inset:0; opacity:0; pointer-events:none;"
+      >
+        <input
+          type="file"
+          name="cover"
+          id="playlistCoverInput"
+          accept="image/*"
+          style="position:absolute; inset:0; opacity:0; pointer-events:auto; cursor:pointer;"
+        />
+      </form>
+    </div>
+
+
+
+            <div class="playlist-meta">
+              <div class="playlist-meta-top">Playlist</div>
+              <h1 class="playlist-title">{{ playlist_name }}</h1>
+
+              <div class="playlist-meta-bottom">
+                <span class="pl-owner">
+                  <span class="pl-owner-avatar"
+                    {% if current_user.avatar_url %}style="background-image:url('/static/{{ current_user.avatar_url }}');background-size:cover;background-position:center;font-size:0;"{% endif %}>
+                    {% if not current_user.avatar_url %}{{ current_user.display_name[:1]|upper }}{% endif %}
+                  </span>
+                  <span>{{ current_user.display_name }}</span>
+                </span>
+                <span class="dot"></span>
+                <span class="pl-muted">{{ song_count }} song{{ '' if song_count == 1 else 's' }}{% if duration_label and duration_label != '0 min' %} • {{ duration_label }}{% endif %}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CONTROL BAR -->
+        <div class="detail-controls-wrapper">
+          <div class="detail-controls">
+            <button class="play-btn" id="playlistPlayBtn" aria-label="Play">
+              <svg class="ic-play" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+              <svg class="ic-pause" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+            </button>
+
+            <a class="plctl-btn"
+               href="/api/playlists/{{ playlist.id }}/download"
+               title="Download as ZIP">
+              <i data-lucide="download"></i>
+            </a>
+
+            <button class="plctl-btn" id="plMoreBtn" title="More options">
+              <i data-lucide="ellipsis"></i>
+            </button>
+
+            <div class="detail-view-toggle">
+              <button type="button" id="plBtnViewList" class="active">List</button>
+              <span style="opacity:.55;">|</span>
+              <button type="button" id="plBtnViewCompact">Compact</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ISI PLAYLIST -->
+        <div class="playlist-content-wrapper">
+          <div class="playlist-content-inner">
+            {% if songs %}
+            <table class="playlist-table">
+              <thead>
+  <tr>
+    <th style="width:44px;text-align:right;padding-right:14px;">#</th>
+    <th>Title</th>
+    <th class="time-col"><i data-lucide="clock-3" style="width:15px;height:15px;display:inline-block;vertical-align:middle;"></i></th>
+    <th class="actions-col"></th>
+  </tr>
+</thead>
+
+              <tbody data-role="playlist-body">
+                {% for song in songs %}
+                <tr class="playlist-row"
+                    data-index="{{ loop.index0 }}"
+                    data-id="{{ song.id }}"
+                    data-title="{{ song.title }}"
+                    data-artist="{{ song.artist or 'Unknown artist' }}"
+                    data-audio="{{ song.audio_url }}"
+                    data-cover="{{ song.cover_url or url_for('serve_cover', filename='default_cover.png') }}">
+                  <td class="index-col">
+                    <span class="row-num">{{ loop.index }}</span>
+                    <button type="button" class="row-play-btn" tabindex="-1" title="Play">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    </button>
+                  </td>
+                  <td>
+  <a href="{{ url_for('song_page', song_id=song.id) }}"
+     data-shell-link
+     style="text-decoration:none; color:inherit;">
+    <div class="song-cell-layout">
+      <div
+        class="song-cell-cover"
+        style="background-image:url('{{ song.cover_url or url_for('serve_cover', filename='default_cover.png') }}');">
+      </div>
+      <div class="song-cell-main">
+        <span class="song-cell-title">{{ song.title }}</span>
+        <span class="song-cell-artist">
+          {{ song.artist or 'Unknown artist' }}
+          {% if song.album %} • {{ song.album }}{% endif %}
+        </span>
+      </div>
+    </div>
+  </a>
+</td>
+
+                  <td class="time-col">
+  {% if song.duration_ms %}
+    {% set mins = (song.duration_ms // 60000) %}
+    {% set secs = (song.duration_ms // 1000) % 60 %}
+    {{ mins }}:{% if secs < 10 %}0{% endif %}{{ secs }}
+  {% else %}
+    -
+  {% endif %}
+</td>
+
+<td class="actions-col">
+  <form
+    method="post"
+    action="{{ url_for('remove_song_from_playlist_by_id',
+                       playlist_id=playlist.id,
+                       song_id=song.id) }}"
+    class="playlist-remove-form"
+  >
+    <button
+      type="button"
+      class="playlist-remove-btn"
+      title="Remove from this playlist">
+      <i data-lucide="x" style="width:13px;height:13px;pointer-events:none;"></i>
+    </button>
+  </form>
+</td>
+
+
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            <!-- PEMBATAS DI BAWAH PLAYLIST -->
+            <div class="playlist-divider"></div>
+
+            <!-- REKOMENDASI LAGU -->
+            <section class="playlist-recommend">
+  <div class="playlist-recommend-header">
+    <div>
+      <div class="playlist-recommend-title">Recommended</div>
+      <div class="playlist-recommend-sub">
+        Based on what's in this playlist
+      </div>
+    </div>
+
+  </div>
+
+<div class="playlist-recommend-list">
+  {% if recommended_songs %}
+    {% for rec in recommended_songs %}
+      <div class="playlist-recommend-item"
+     data-audio="{{ rec.audio_url }}"
+     data-duration-label="{% if rec.duration_ms %}{% set _m = rec.duration_ms // 60000 %}{% set _s = (rec.duration_ms // 1000) % 60 %}{{ _m }}:{% if _s < 10 %}0{% endif %}{{ _s }}{% endif %}">
+        <div class="playlist-recommend-main">
+          <div class="playlist-recommend-cover">
+            {% if rec.cover_url %}
+              <img
+                src="{{ rec.cover_url }}"
+                alt="{{ rec.title }}"
+                style="width:100%;height:100%;object-fit:cover;border-radius:4px;display:block;"
+              />
+            {% endif %}
+          </div>
+          <div class="playlist-recommend-text">
+            <div class="playlist-recommend-song">{{ rec.title }}</div>
+            <div class="playlist-recommend-artist">
+              {{ rec.artist }}{% if rec.album %} • {{ rec.album }}{% endif %}
+            </div>
+          </div>
+        </div>
+
+        <!-- INI BAGIAN PENTING: tombol Add pakai form POST -->
+        <form
+          method="post"
+          action="{{ url_for('add_song_to_playlist',
+                             playlist_id=playlist.id,
+                             song_id=rec.id) }}"
+        >
+          <!-- supaya setelah Add balik lagi ke halaman playlist ini -->
+          <input type="hidden"
+                 name="next"
+                 value="{{ url_for('playlist_page_by_id', playlist_id=playlist.id) }}">
+          <button
+  type="button"
+  class="playlist-recommend-add"
+  data-playlist-id="{{ playlist.id }}"
+  data-song-id="{{ rec.id }}"
+>
+  Add
+</button>
+
+        </form>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div style="font-size:13px;color:var(--text-muted);">
+      No recommendations available for this playlist yet.
+    </div>
+  {% endif %}
+</div>
+</section>
+
+
+            {% else %}
+            <div class="playlist-empty">
+              Let’s find something for your playlist
+            </div>
+            <div class="playlist-empty-sub">
+              Use the search box above, or browse songs on the Home page and add them to "{{ playlist_name }}".
+            </div>
+            {% endif %}
+          </div>
+        </div>
+
+      </div><!-- /playlist-scroll -->
+    </div><!-- /song-detail-page -->
+  </div><!-- /content-wrapper -->
+{% endblock %}
+
+{% block body_extra %}
+
+
+ <script data-page-init>
+  // === 0. ONE AbortController for the whole page-init ===
+  // Every listener on a PERSISTENT element (#globalAudio, #btnPrev/#btnNext, document)
+  // registers with this signal, so re-navigating to a playlist tears them ALL down.
+  // Without it, those handlers stacked on the global player on every visit (a leak).
+  if (window.__playlistAbortCtrl) window.__playlistAbortCtrl.abort();
+  window.__playlistAbortCtrl = new AbortController();
+  const _plPageSignal = window.__playlistAbortCtrl.signal;
+
+  // === 1. Setup form upload cover playlist ===
+  (function setupPlaylistCoverUpload() {
+    const overlay = document.getElementById('playlistCoverOverlay');
+    const img     = document.getElementById('playlist-cover-img');
+    const input   = document.getElementById('playlistCoverInput');
+    const form    = document.getElementById('playlistCoverForm');
+
+    // kalau elemen penting nggak ada, keluar aja
+    if (!input || !form) return;
+
+    function openFilePicker(e) {
+      if (e) e.preventDefault();
+      input.click();
+    }
+
+    // klik overlay atau gambar cover = buka file picker
+    if (overlay) {
+      overlay.addEventListener('click', openFilePicker);
+    }
+    if (img) {
+      img.addEventListener('click', openFilePicker);
+    }
+
+    // ketika user pilih file, langsung submit form
+    input.addEventListener('change', function () {
+      if (input.files && input.files.length > 0) {
+        form.submit();
+      }
+    });
+  })();
+
+  // === 2. Player khusus playlist (seperti versi kamu sebelumnya) ===
+(function setupPlaylistPlayer() {
+  const rows    = Array.from(document.querySelectorAll('.playlist-row'));
+  const playBtn = document.getElementById('playlistPlayBtn');
+  const audioEl = document.getElementById('globalAudio');
+
+  const titleEl  = document.querySelector('.player__track-title');
+  const artistEl = document.querySelector('.player__track-artist');
+  const coverEl  = document.querySelector('.player__cover');
+
+  const prevBtn  = document.getElementById('btnPrev');
+  const nextBtn  = document.getElementById('btnNext');
+
+  if (!rows.length || !playBtn || !audioEl) return;
+
+    const tracks = rows.map((row, i) => ({
+    index:     i,
+    id:        parseInt(row.dataset.id, 10),
+    title:     row.dataset.title  || 'Unknown title',
+    artist:    row.dataset.artist || 'Unknown artist',
+    audio_url: row.dataset.audio,
+    cover_url: row.dataset.cover
+}));
+
+
+  let currentIndex   = -1;
+  let playlistActive = false;   // <-- ini jangan hilang
+
+  // === Hook global agar script Add bisa sinkron dengan player playlist ===
+  window.PlaylistPage = window.PlaylistPage || {};
+
+    window.PlaylistPage.onSongAdded = function (song, rowEl) {
+    if (!song || !rowEl) return;
+
+    // The AJAX handler inserts the row at its id-sorted position (to match the server
+    // order). Mirror that position in the local arrays so rows/tracks stay in lockstep
+    // with the DOM — otherwise clicking the new row would play from the wrong spot.
+    const domRows = Array.from(document.querySelectorAll('[data-role="playlist-body"] .playlist-row'));
+    let idx = domRows.indexOf(rowEl);
+    if (idx === -1) idx = tracks.length;
+
+    const track = {
+      id:        song.id,
+      title:     song.title  || 'Unknown title',
+      artist:    song.artist || 'Unknown artist',
+      audio_url: song.audio_url,
+      cover_url: song.cover_url
+    };
+    rows.splice(idx, 0, rowEl);
+    tracks.splice(idx, 0, track);
+    // Inserting before the playing track shifts it down one — keep the highlight aligned
+    if (idx <= currentIndex) currentIndex += 1;
+
+    // Dynamic index lookup so a later insert/remove can't make these stale
+    rowEl.addEventListener('dblclick', function () {
+      startFrom(rows.indexOf(rowEl));
+    });
+    const newRowPlayBtn = rowEl.querySelector('.row-play-btn');
+    if (newRowPlayBtn) {
+      newRowPlayBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        startFrom(rows.indexOf(rowEl));
+      });
+    }
+
+    // If THIS playlist is the one currently playing (playlistActive), rebuild the live
+    // queue to MIRROR the playlist (pass the whole updated tracks list, in id order) so
+    // the queue == the playlist (B,C → D,B,C), not an insert-after-current (B,D,C). Only
+    // touches the queue while the playlist is the active source.
+    if (playlistActive && window.AppPlayer && typeof window.AppPlayer.syncQueue === "function") {
+      window.AppPlayer.syncQueue(tracks);
+    }
+};
+
+
+
+    // kalau ada lagu dihapus dari playlist (via AJAX), sinkronkan rows & tracks
+window.PlaylistPage.onSongRemoved = function (songId) {
+  if (!songId) return;
+  const idNum = parseInt(songId, 10);
+
+  if (window.AppPlayer && typeof window.AppPlayer.removeFromQueueById === "function") {
+    try { window.AppPlayer.removeFromQueueById(idNum); }
+    catch (err) { console.warn("removeFromQueueById error:", err); }
+  }
+
+  const idx = tracks.findIndex((t) => t.id === idNum);
+  if (idx === -1) return;
+
+  tracks.splice(idx, 1);
+  rows.splice(idx, 1);
+
+  if (tracks.length === 0) {
+    playlistActive = false;
+    currentIndex = -1;
+    markPlaying(-1);
+    return;
+  }
+
+  if (currentIndex > idx) currentIndex -= 1;
+  else if (currentIndex === idx) {
+    if (currentIndex >= tracks.length) currentIndex = tracks.length - 1;
+  }
+
+  if (currentIndex < 0) currentIndex = 0;
+  if (currentIndex >= tracks.length) currentIndex = tracks.length - 1;
+
+  if (window.AppPlayer && typeof window.AppPlayer.getCurrentInfo === "function") {
+    const info = window.AppPlayer.getCurrentInfo();
+    if (info && info.id != null) {
+      const playingIdx = tracks.findIndex((t) => String(t.id) === String(info.id));
+      if (playingIdx !== -1) {
+        currentIndex = playingIdx;
+        playlistActive = true;
+      }
+    }
+  }
+
+  markPlaying(currentIndex);
+};
+
+
+
+
+    // highlight baris yang lagi main
+    function markPlaying(index) {
+      rows.forEach(r => r.classList.remove('is-playing'));
+      if (index >= 0 && rows[index]) {
+        rows[index].classList.add('is-playing');
+      }
+    }
+
+    // update ikon tombol hijau di playlist (toggle .is-playing → CSS swaps play/pause SVG)
+    function updatePlayButton() {
+      if (!playBtn) return;
+      // only show "pause" when THIS playlist is the active source AND audio is running
+      const playing = playlistActive && !audioEl.paused;
+      playBtn.classList.toggle('is-playing', playing);
+      playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    }
+
+    // mulai main dari index tertentu DAN isi queue global dengan tracks playlist
+    function startFrom(index) {
+      const track = tracks[index];
+      if (!track || !track.audio_url) return;
+
+      currentIndex   = index;
+      playlistActive = true;
+      markPlaying(index);
+
+      if (window.AppPlayer && typeof window.AppPlayer.playPlaylist === 'function') {
+        // Isi queue + langsung play lewat player global
+        window.AppPlayer.playPlaylist(tracks, index, { sourceLabel: {{ playlist_name | tojson }} });
+      } else {
+        // fallback kalau AppPlayer belum tersedia (harusnya jarang kejadian)
+        audioEl.src = track.audio_url;
+
+        if (titleEl)  titleEl.textContent  = track.title;
+        if (artistEl) artistEl.textContent = track.artist;
+        if (coverEl && track.cover_url) {
+          coverEl.style.backgroundImage = `url('${track.cover_url}')`;
+        }
+
+        audioEl.play().catch(err => {
+          console.error('[playlist] fallback play fail', err);
+        });
+      }
+    }
+
+    // Klik tombol hijau di playlist
+    playBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+
+      // belum pernah play dari playlist → mulai dari lagu pertama
+      if (!playlistActive || currentIndex === -1) {
+        startFrom(0);
+        return;
+      }
+
+      // kalau sudah aktif, tombol hijau jadi toggle play/pause
+      if (window.AppPlayer && typeof window.AppPlayer.togglePlay === 'function') {
+        window.AppPlayer.togglePlay();
+      } else {
+        if (audioEl.paused) {
+          audioEl.play()
+            .then(updatePlayButton)
+            .catch(err => console.error('[playlist] resume fail', err));
+        } else {
+          audioEl.pause();
+          updatePlayButton();
+        }
+      }
+    });
+
+    // Double-click baris lagu → langsung main lagu itu + set queue playlist
+    // Single-click pada ikon play di kolom # → sama
+    rows.forEach((row) => {
+      // Look up the row's CURRENT index at click time (rows stays in lockstep with
+      // the DOM), so an insert/remove elsewhere can't make a captured index stale.
+      row.addEventListener('dblclick', function () {
+        startFrom(rows.indexOf(row));
+      });
+      const rowPlayBtn = row.querySelector('.row-play-btn');
+      if (rowPlayBtn) {
+        rowPlayBtn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          startFrom(rows.indexOf(row));
+        });
+      }
+    });
+
+    // Sinkron highlight saat user klik prev/next di player global
+    function syncHighlightFromGlobal() {
+  if (!playlistActive) return;
+  if (!window.AppPlayer || typeof window.AppPlayer.getCurrentInfo !== "function") return;
+
+  const info = window.AppPlayer.getCurrentInfo();
+  if (!info || info.id == null) return;
+
+  const idx = tracks.findIndex((t) => String(t.id) === String(info.id));
+  if (idx !== -1) {
+    currentIndex = idx;
+    markPlaying(currentIndex);
+  }
+}
+
+if (prevBtn) {
+  prevBtn.addEventListener('click', function () {
+    if (!playlistActive) return;
+    // tunggu global player selesai update track
+    setTimeout(syncHighlightFromGlobal, 0);
+  }, { signal: _plPageSignal });
+}
+
+if (nextBtn) {
+  nextBtn.addEventListener('click', function () {
+    if (!playlistActive) return;
+    setTimeout(syncHighlightFromGlobal, 0);
+  }, { signal: _plPageSignal });
+}
+
+// biar auto-next (ended) juga sinkron
+audioEl.addEventListener("ended", function () {
+  if (!playlistActive) return;
+  setTimeout(syncHighlightFromGlobal, 0);
+}, { signal: _plPageSignal });
+
+
+    // sinkron ikon tombol hijau dengan status audio global
+    audioEl.addEventListener('play',  updatePlayButton, { signal: _plPageSignal });
+    audioEl.addEventListener('pause', updatePlayButton, { signal: _plPageSignal });
+
+    // set awal ikon ▶ / ⏸
+    updatePlayButton();
+  })();
+
+
+   // === 3. AJAX add/remove lagu dari playlist ===
+  (function () {
+    // NOTE: halaman ini pakai "shellNavigate" (SPA partial reload).
+    // Jadi context playlist harus di-refresh setiap kali page-init jalan.
+    window.__playlistAjaxCtx = {
+      playlistName: "{{ playlist_name|e }}",
+      playlistId: {{ playlist.id if playlist else "null" }},
+      defaultCover: "{{ url_for('serve_cover', filename='default_cover.png') }}"
+    };
+
+    function getTableBody() {
+      return (
+        document.querySelector('[data-role="playlist-body"]') ||
+        document.querySelector('tbody')
+      );
+    }
+
+    // Reuse the page-level AbortController (created at the top of page-init) so the
+    // player listeners and these AJAX listeners are all torn down together on re-nav.
+    const _plSignal = _plPageSignal;
+
+    // ====== UTIL: RE-INDEX NOMOR URUT ======
+    function reindexRows() {
+      const tableBody = getTableBody();
+      if (!tableBody) return;
+      const rows = Array.from(tableBody.querySelectorAll('.playlist-row'));
+      rows.forEach((row, idx) => {
+        row.dataset.index = idx;
+        const numSpan = row.querySelector('.index-col .row-num');
+        if (numSpan) numSpan.textContent = idx + 1;
+      });
+    }
+
+    // =====================================================
+    // 1) DELETE LAGU DARI PLAYLIST
+    // =====================================================
+    document.addEventListener('click', async function (e) {
+      const btn = e.target.closest('.playlist-remove-btn');
+      if (!btn) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      const form = btn.closest('.playlist-remove-form');
+      const row  = btn.closest('.playlist-row');
+      if (!form || !row) return;
+
+      // Custom styled confirm (falls back to native if the modal helper isn't loaded)
+      const ok = window._cmShowModal
+        ? await window._cmShowModal({
+            title: 'Remove this song from the playlist?',
+            confirmLabel: 'Remove',
+            noInput: true,
+          })
+        : confirm('Remove this song from the playlist?');
+      if (!ok) return;
+
+      // Optimistic: remove row immediately
+      const songId      = row.dataset.id;
+      const parent      = row.parentElement;
+      const nextSibling = row.nextSibling;
+
+      row.remove();
+      reindexRows();
+
+      fetch(form.action, {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      })
+      .then(r => r.ok ? r.json().catch(() => ({ success: true })) : Promise.reject(r.status))
+      .then(d => {
+        if (d.success === false) throw new Error(d.error || 'server rejected');
+        if (window.PlaylistPage && typeof window.PlaylistPage.onSongRemoved === 'function') {
+          try { window.PlaylistPage.onSongRemoved(songId); } catch (_) {}
+        }
+      })
+      .catch(err => {
+        console.error('Remove failed, rolling back:', err);
+        if (parent) {
+          if (nextSibling && nextSibling.parentElement === parent) {
+            parent.insertBefore(row, nextSibling);
+          } else {
+            parent.appendChild(row);
+          }
+        }
+        reindexRows();
+        (window.showToast || alert)('Failed to remove song. Please try again.', 'error');
+      });
+    }, { signal: _plSignal });
+
+    // =====================================================
+    // 2) ADD DARI RECOMMENDED (tombol "Add")
+    // =====================================================
+    document.addEventListener('click', async function (e) {
+      const btn = e.target.closest('.playlist-recommend-add');
+      if (!btn) return;
+
+  e.preventDefault();
+
+  const tableBody = getTableBody();
+  if (!tableBody) return;
+
+  const ctx = window.__playlistAjaxCtx || {};
+  const DEFAULT_COVER = ctx.defaultCover || "";
+
+  const item       = btn.closest('.playlist-recommend-item');
+  const playlistId = btn.dataset.playlistId;
+  const songId     = btn.dataset.songId;
+
+  if (!playlistId || !songId) {
+    console.warn('playlistId / songId missing on Add button.');
+    return;
+  }
+
+  // ── Build song data from DOM immediately (no network wait) ──
+  const titleEl  = item ? item.querySelector('.playlist-recommend-song')  : null;
+  const artistEl = item ? item.querySelector('.playlist-recommend-artist') : null;
+  const coverImg = item ? item.querySelector('.playlist-recommend-cover img') : null;
+  const song = {
+    id:             parseInt(songId, 10),
+    title:          titleEl  ? titleEl.textContent.trim()                          : 'Unknown title',
+    artist:         artistEl ? (artistEl.textContent.split('•')[0].trim() || '')   : '',
+    album:          null,
+    audio_url:      item ? (item.dataset.audio || '')                              : '',
+    cover_url:      (coverImg && coverImg.getAttribute('src')) || DEFAULT_COVER,
+    duration_label: item ? (item.dataset.durationLabel || '-')                    : '-',
+  };
+
+  // ── Check for duplicate before doing anything ──
+  const existingRow = tableBody.querySelector(`.playlist-row[data-id="${song.id}"]`);
+  if (existingRow) {
+    existingRow.classList.add('playlist-row-highlight');
+    setTimeout(() => existingRow.classList.remove('playlist-row-highlight'), 600);
+    return;
+  }
+
+  // ── Optimistic UI: add row + hide recommended item immediately ──
+  const currentCount = tableBody.querySelectorAll('.playlist-row').length;
+  const tr = document.createElement('tr');
+  tr.className = 'playlist-row';
+  tr.dataset.id     = song.id;
+  tr.dataset.index  = currentCount;
+  tr.dataset.title  = song.title  || '';
+  tr.dataset.artist = song.artist || '';
+  tr.dataset.audio  = song.audio_url;
+  tr.dataset.cover  = song.cover_url || DEFAULT_COVER;
+
+  const albumText    = song.album ? ` • ${song.album}` : '';
+  const durationText = song.duration_label || '-';
+  const coverUrl     = song.cover_url || DEFAULT_COVER;
+
+  tr.innerHTML = `
+    <td class="index-col">
+      <span class="row-num">${currentCount + 1}</span>
+      <button type="button" class="row-play-btn" tabindex="-1" title="Play">
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      </button>
+    </td>
+    <td>
+      <a href="/song/${song.id}" data-shell-link style="text-decoration:none;color:inherit;">
+        <div class="song-cell-layout">
+          <div class="song-cell-cover" style="background-image:url('${coverUrl}');"></div>
+          <div class="song-cell-main">
+            <span class="song-cell-title">${song.title || ''}</span>
+            <span class="song-cell-artist">${song.artist || ''}${albumText}</span>
+          </div>
+        </div>
+      </a>
+    </td>
+    <td class="time-col">${durationText}</td>
+    <td class="actions-col">
+      <form method="post"
+            action="/playlist/${playlistId}/remove-song/${song.id}"
+            class="playlist-remove-form">
+        <button type="button" class="playlist-remove-btn" title="Remove from playlist">
+          <i data-lucide="x" style="width:13px;height:13px;pointer-events:none;"></i>
+        </button>
+      </form>
+    </td>
+  `;
+
+  // Insert at the id-sorted position (server orders by Song.id ASC) so the row lands
+  // exactly where it'll be after a refresh — no jump. Reuses the data-id already on
+  // each row: drop in before the first existing row whose id is greater than ours.
+  const _newId  = song.id;
+  const _before = Array.from(tableBody.querySelectorAll('.playlist-row'))
+                       .find(r => parseInt(r.dataset.id, 10) > _newId);
+  if (_before) tableBody.insertBefore(tr, _before);
+  else tableBody.appendChild(tr);
+  if (window.lucide) lucide.createIcons({ nodes: [tr] });
+  reindexRows();
+  if (item) item.style.display = 'none';   // hide (not remove) so we can restore on failure
+
+  if (window.PlaylistPage && typeof window.PlaylistPage.onSongAdded === 'function') {
+    try { window.PlaylistPage.onSongAdded(song, tr); } catch (_) {}
+  }
+
+  // ── Background fetch — roll back on failure ──
+  btn.disabled = true;
+  fetch(`/playlist/${playlistId}/add-song/${songId}`, {
+    method: 'POST',
+    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+  })
+    .then(r => r.ok ? r.json().catch(() => ({ success: true })) : Promise.reject(r.status))
+    .then(d => {
+      if (d.success === false) throw new Error(d.error || 'server rejected');
+      // Success → drop the recommendation for good, and correct the row's duration
+      // from the server-canonical data (the optimistic value was scraped from the DOM).
+      if (item) item.remove();
+      if (d.song && d.song.duration_label) {
+        const tcell = tr.querySelector('.time-col');
+        if (tcell) tcell.textContent = d.song.duration_label;
+      }
+    })
+    .catch(err => {
+      console.error('Add song failed — rolling back:', err);
+      tr.remove();
+      reindexRows();
+      if (item) item.style.display = '';   // restore the hidden recommendation
+      // Undo the player-side add so tracks/queue stay consistent
+      if (window.PlaylistPage && typeof window.PlaylistPage.onSongRemoved === 'function') {
+        try { window.PlaylistPage.onSongRemoved(song.id); } catch (_) {}
+      }
+      (window.showToast || alert)('Failed to add song. Please try again.', 'error');
+    })
+    .finally(() => { btn.disabled = false; });
+    }, { signal: _plSignal });
+
+})();
+
+  // === 4. List / Compact view toggle ===
+  (function setupViewToggle() {
+    const pageRoot   = document.querySelector('.song-detail-page');
+    const btnList    = document.getElementById('plBtnViewList');
+    const btnCompact = document.getElementById('plBtnViewCompact');
+    if (!pageRoot || !btnList || !btnCompact) return;
+
+    function setMode(mode) {
+      const compact = mode === 'compact';
+      pageRoot.classList.toggle('is-compact', compact);
+      btnList.classList.toggle('active', !compact);
+      btnCompact.classList.toggle('active', compact);
+      try { localStorage.setItem('mymusic_playlist_view_mode', mode); } catch (_) {}
+    }
+
+    btnList.addEventListener('click', () => setMode('list'));
+    btnCompact.addEventListener('click', () => setMode('compact'));
+
+    try {
+      const saved = localStorage.getItem('mymusic_playlist_view_mode');
+      if (saved === 'compact') setMode('compact');
+    } catch (_) {}
+  })();
+
+  // === 5. More (···) button ===
+  (function setupMoreBtn() {
+    const moreBtn = document.getElementById('plMoreBtn');
+    if (!moreBtn) return;
+
+    moreBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+
+      const ctx        = window.__playlistAjaxCtx || {};
+      const playlistId = ctx.playlistId;
+      const oldName    = ctx.playlistName || '';
+
+      if (!playlistId) return;
+
+      // build "Move to folder" submenu from sidebar DOM
+      const folderSubItems = [];
+      document.querySelectorAll('#libraryList .library-folder[data-folder-id]').forEach(folderEl => {
+        const fid   = folderEl.dataset.folderId;
+        const fname = folderEl.querySelector('.library-item__title')?.textContent?.trim() || 'Folder';
+        folderSubItems.push({
+          label: fname,
+          action: async () => {
+            try {
+              const r = await fetch(`/api/library/playlists/${playlistId}/move`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ folder_id: parseInt(fid) }),
+              });
+              if (!r.ok) throw new Error();
+              window.showToast?.(`Moved to ${fname}`, 'success');
+            } catch (_) { window.showToast?.('Could not move playlist', 'error'); }
+          },
+        });
+      });
+      // "Library root" option (always available as escape hatch)
+      folderSubItems.unshift({
+        label: 'Library root',
+        action: async () => {
+          try {
+            const r = await fetch(`/api/library/playlists/${playlistId}/move`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ folder_id: null }),
+            });
+            if (!r.ok) throw new Error();
+            window.showToast?.('Moved to library root', 'success');
+          } catch (_) { window.showToast?.('Could not move playlist', 'error'); }
+        },
+      });
+
+      const items = [
+        {
+          type: 'item', label: 'Add all to queue', icon: 'list-plus',
+          action: async () => {
+            try {
+              const r = await fetch(`/api/playlists/${playlistId}/songs`);
+              const d = r.ok ? await r.json() : {};
+              if (d.ok && d.songs?.length && window.AppPlayer?.addToQueue) {
+                window.AppPlayer.addToQueue(d.songs);
+                window.showToast?.('Added to queue', 'success');
+              } else {
+                window.showToast?.(d.songs?.length === 0 ? 'Playlist is empty' : 'Could not load playlist', 'info');
+              }
+            } catch (_) { window.showToast?.('Could not load playlist', 'error'); }
+          },
+        },
+        { type: 'separator' },
+        {
+          type: 'item', label: 'Rename', icon: 'pencil',
+          action: async () => {
+            const newName = await window._cmShowModal?.({
+              title: 'Rename Playlist', defaultValue: oldName, confirmLabel: 'Rename',
+            });
+            if (!newName || newName === oldName) return;
+            try {
+              const updated = await window._renamePlaylistInDB?.(playlistId, newName);
+              if (updated) {
+                // update visible title
+                const titleEl = document.querySelector('.playlist-title');
+                if (titleEl) titleEl.textContent = updated.name;
+                document.title = `${updated.name} – MyMusic`;
+                ctx.playlistName = updated.name;
+              }
+              window.showToast?.('Playlist renamed', 'success');
+            } catch (err) {
+              window.showToast?.(err.message || 'Failed to rename', 'error');
+            }
+          },
+        },
+        {
+          type: 'submenu', label: 'Move to folder', icon: 'folder',
+          items: folderSubItems.length ? folderSubItems : [{ label: 'No folders', action: null }],
+        },
+        { type: 'separator' },
+        {
+          type: 'item', label: 'Delete playlist', icon: 'trash-2', danger: true,
+          action: async () => {
+            const confirmed = await window._cmShowModal?.({
+              title: `Delete "${oldName}"?`, confirmLabel: 'Delete', noInput: true,
+            });
+            if (confirmed === null) return;
+            try {
+              await window._deletePlaylistInDB?.(playlistId);
+              window.showToast?.('Playlist deleted', 'info');
+              const dest = window.shellNavigate ? null : '/';
+              if (window.shellNavigate) window.shellNavigate('/');
+              else window.location.href = '/';
+            } catch (err) {
+              window.showToast?.(err.message || 'Failed to delete', 'error');
+            }
+          },
+        },
+      ];
+
+      const rect = moreBtn.getBoundingClientRect();
+      window._cmShowCtxMenu?.(rect.left, rect.bottom + 4, items);
+    });
+  })();
+
+
+</script>
+
+{% endblock %}
