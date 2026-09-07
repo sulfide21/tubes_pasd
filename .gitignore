@@ -15,7 +15,8 @@ env/
 audio/
 covers/
 
-# Database backups & logs
+# Database — created on first run; a real one holds real accounts
+app.db
 *.bak
 app.db.bak_*
 *.log

@@ -16,6 +16,8 @@ A Spotify-like music streaming web app built as a Data Structures (Struktur Data
 - Python 3.11+
 - (Optional) [Ollama](https://ollama.com/) running locally with the `qwen3:8b` model, for the AI chatbot
 
+No database setup is needed. The schema, an admin account, and a starter playlist are all created the first time you run the app.
+
 ## Setup
 
 ```bash
@@ -36,15 +38,26 @@ cp .env.example .env   # then edit .env with your values
 python app.py
 ```
 
-The app runs on http://127.0.0.1:5000
+Open http://127.0.0.1:5000
 
-Default admin login (created on first run): `admin@example.com` / `admin123` — override via `.env`.
+## Your first run
+
+The app starts with an empty library. That is expected: **no music ships with this repository.**
+
+1. Sign in with the admin account created on first run — `admin@example.com` / `admin123` by default, or whatever you set in `.env`.
+2. Open the admin panel and upload your own MP3 files.
+3. Play one. The queue, recommendations and analytics only have something to show once songs exist.
+
+Uploaded audio lands in `audio/` and cover art in `covers/`. Both directories are ignored by git, so your library stays on your machine.
+
+Lyrics are read from each file's ID3 tags. Set `GENIUS_API_KEY` in `.env` if you would rather fetch them from Genius on upload.
 
 ## Notes
 
-- **Audio and cover files are not included** in this repository (they are large media files). The shipped `app.db` references songs that you will need to re-upload through the admin panel; until then, song listings appear but playback will not find the files.
-- The database (`app.db`, SQLite) is created automatically on first run if absent.
-- The AI chatbot is optional — the app degrades gracefully if Ollama is not running.
+- **No database is included.** `app.db` is created on first run and ignored by git, because a real one holds real accounts and listening history. Delete the file and restart to get a clean slate.
+- **No audio or cover files are included.** They are large, and they are not mine to redistribute.
+- **Change the admin password** before running this anywhere other than your own machine. `debug=True` is set in `app.py`, which is correct for coursework and unsafe on a public network.
+- The AI chatbot is optional. Without Ollama running, the app degrades gracefully and everything else still works.
 
 ## Environment Variables
 
